@@ -21,7 +21,7 @@ import webview
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from engine import fetch, filament_fit, knowledge
+from engine import desktop, fetch, filament_fit, knowledge, places
 from engine import i18n as _i18n
 from engine import preview as PV
 from engine.preview_server import LOOPBACK_ORIGIN, PreviewServer
@@ -530,9 +530,9 @@ class AppApi:
         return self.svc.set_blender_path(path)
 
     def pick_blender_dialog(self) -> str:
-        """Windows' own file dialog, filtered to an executable."""
-        return self._dialog("find Blender", webview.FileDialog.OPEN, allow_multiple=False,
-                            file_types=("Blender (blender.exe)", "All files (*.*)")) or ""
+        """The system's own file dialog, filtered to an executable where Windows needs it."""
+        kinds = ("Blender (blender.exe)", "All files (*.*)") if sys.platform == "win32" else ("All files (*.*)",)
+        return self._dialog("find Blender", webview.FileDialog.OPEN, allow_multiple=False, file_types=kinds) or ""
 
     @_guarded
     def measure_ring(self) -> dict:
@@ -1815,13 +1815,13 @@ class AppApi:
 
     @_guarded
     def open_folder(self, path: str) -> dict:
-        """Show a folder in Explorer — only one this session worked in (a model pack, the batch folder)."""
+        """Show a folder in Explorer or Finder — only one this session worked in (a model pack, the batch folder)."""
         batch = self.ws._batch.folder if self.ws._batch is not None else None
         ours = " - model pack" in os.path.basename(path or "") or (
             batch and os.path.normcase(os.path.abspath(path or "")) == os.path.normcase(batch))
         if not path or not os.path.isdir(path) or not ours:
             return {"success": False, "error": _i18n.t("engine.app.folder_gone")}
-        os.startfile(path)                      # Windows Explorer, on a folder we made
+        desktop.show_folder(path)               # a folder we made
         return {"success": True}
 
     @_guarded
@@ -2079,7 +2079,17 @@ def _bring_forward():
     Windows allows it (it usually lets only the program in front change that, so
     otherwise its taskbar button flashes). Never fatal.
     """
-    _bring_hwnd_forward(_own_window())
+    if sys.platform == "win32":
+        _bring_hwnd_forward(_own_window())
+    else:
+        _bring_window_forward(webview.windows[0] if webview.windows else None)
+
+
+def _bring_window_forward(window):
+    """`_bring_forward` for one window on a Mac or on Linux."""
+    with contextlib.suppress(Exception):        # showing the window is a courtesy
+        window.restore()
+        window.show()
 
 
 def _bring_hwnd_forward(hwnd):
@@ -2105,8 +2115,8 @@ def _bring_hwnd_forward(hwnd):
 class _WindowPlace:
     """
     Puts a window back where it was when it last closed, and remembers where that is
-    (engine/window_place.py). Windows only; anywhere else, and on any failure, the
-    window just opens centred as before.
+    (engine/window_place.py). On a Mac the system does this (engine/desktop_mac.py). On any
+    failure the window just opens centred as before.
 
     `before_show` runs on the window's own thread before it first appears, so the
     window opens in its place rather than jumping there. Whether it was maximized is
@@ -2118,7 +2128,10 @@ class _WindowPlace:
         # `at`: where to put the top left instead of the remembered place (screen units
         # of the page, as a tab dragged out of the strip was let go); the size is kept.
         self.window, self.key, self.maximized, self.at = window, key, False, at
+        if sys.platform == "darwin":
+            return
         if sys.platform != "win32":
+            window.events.before_show += self._restore_on_linux
             return
         window.events.before_show += self._restore
         window.events.maximized += self._on_max
@@ -2156,9 +2169,39 @@ class _WindowPlace:
         except Exception:                       # noqa: BLE001 - a window in the middle is fine
             traceback.print_exc()
 
+    def _restore_on_linux(self):
+        """The same with Qt, which pywebview draws the window with there. Where the desktop
+        places windows itself (Wayland), only the size and maximized come back."""
+        try:
+            from engine import window_place
+            form = self.window.native
+            areas = [s.availableGeometry() for s in form.screen().virtualSiblings()]
+            saved = window_place.saved(self.key)
+            if self.at is not None:
+                size = saved if isinstance(saved, dict) else {}
+                saved = {"x": int(self.at[0]), "y": int(self.at[1]),
+                         "w": size.get("w", form.width()), "h": size.get("h", form.height())}
+            place = window_place.placement(saved, [(a.x(), a.y(), a.width(), a.height()) for a in areas],
+                                           (form.minimumWidth(), form.minimumHeight()))
+            if place is None:
+                return
+            form.move(place["x"], place["y"])
+            form.resize(place["w"], place["h"])
+            if place["maximized"]:
+                form.showMaximized()
+        except Exception:                       # noqa: BLE001 - a window in the middle is fine
+            traceback.print_exc()
+
     def keep(self):
         """On closing: remember the normal place, and whether it was maximized."""
+        if sys.platform == "darwin":
+            return
         if sys.platform != "win32":
+            with contextlib.suppress(Exception):
+                from engine import window_place
+                form = self.window.native
+                at = form.normalGeometry()
+                window_place.remember((at.x(), at.y(), at.width(), at.height()), form.isMaximized(), self.key)
             return
         try:
             from engine import window_place
@@ -2191,6 +2234,9 @@ _MAIN_ONLY = frozenset({
 def _focus_tab_window(tab_id) -> None:
     win = _tab_windows.get(str(tab_id))
     if win is None:
+        return
+    if sys.platform != "win32":
+        _bring_window_forward(win)
         return
     with contextlib.suppress(Exception):
         _bring_hwnd_forward(int(win.native.Handle.ToInt64()))
@@ -2424,10 +2470,7 @@ def _explain_window_failure(reason: str, detail: str = "") -> None:
 
 
 def _page_storage() -> str:
-    base = os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")
-    folder = os.path.join(base, "Meshwright", "webview")
-    os.makedirs(folder, exist_ok=True)
-    return folder
+    return places.own_folder("webview")
 
 
 # The web view's own caches of the page's files, inside the kept profile. The panels'
@@ -2551,6 +2594,17 @@ def main(open_paths=()):
     )
     api.set_window(window)
     place = _WindowPlace(window)                # where it was when it last closed
+    opened = list(open_paths)                   # a Mac hands over models one by one, and at any time
+    page_ready = threading.Event()
+    if sys.platform == "darwin":
+        from engine import desktop_mac
+
+        def from_finder(paths):
+            if page_ready.is_set():
+                incoming(paths, "open-with")
+            else:
+                opened.extend(paths)
+        desktop_mac.set_up(window, os.path.join(ui_dir, "assets", "icon.png"), from_finder)
     api.ws.on_focus_window = _focus_tab_window  # a file already open in a window of its own
     _state['icon'] = os.path.join(ui_dir, 'assets', 'icon.ico')
 
@@ -2623,8 +2677,9 @@ def main(open_paths=()):
                 start()
             except Exception:               # noqa: BLE001 - neither is needed to use the window
                 traceback.print_exc()
-        if open_paths:
-            incoming(list(open_paths), "open-with")
+        page_ready.set()
+        if opened:
+            incoming(opened, "open-with")
 
     def on_closing():
         place.keep()                            # first: the rest can take a while
