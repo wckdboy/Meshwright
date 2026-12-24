@@ -37,10 +37,8 @@ def _value_of(flag, argv):
 
 
 def _app_data_dir():
-    base = os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")
-    path = os.path.join(base, "Meshwright")
-    os.makedirs(path, exist_ok=True)
-    return path
+    from engine import places
+    return places.own_folder()
 
 
 def _report_startup_failure(exc):

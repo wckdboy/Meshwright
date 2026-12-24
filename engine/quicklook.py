@@ -29,7 +29,7 @@ import zipfile
 
 import numpy as np
 
-from engine import axes, i18n, text_numbers
+from engine import axes, i18n, places, text_numbers
 from engine.estimation import describe_duration, estimate_seconds
 
 PREVIEW_PX = 320
@@ -643,10 +643,7 @@ def _png(points, normals, up, px) -> bytes:
 
 # --------------------------------------------------------------------------- the cache
 def cache_dir() -> str:
-    base = os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")
-    folder = os.path.join(base, "Meshwright", "previews")
-    os.makedirs(folder, exist_ok=True)
-    return folder
+    return places.own_folder("previews")
 
 
 def _key(path: str, stat, px: int) -> str:

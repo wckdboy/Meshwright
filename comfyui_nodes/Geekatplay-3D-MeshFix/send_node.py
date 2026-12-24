@@ -22,6 +22,7 @@ import os
 import shutil
 import socket
 import subprocess
+import sys
 import time
 
 _THIS_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -84,9 +85,23 @@ def save_mesh(mesh, name):
     return path
 
 
+def _own_folder():
+    """Meshwright's own folder, as engine/places.py picks it. These nodes run without Meshwright's code."""
+    home = os.path.expanduser("~")
+    root = os.environ.get("LOCALAPPDATA")
+    if not root:
+        data = os.environ.get("XDG_DATA_HOME", "")
+        if os.path.isdir(os.path.join(home, "Meshwright", "sessions")):
+            root = home
+        elif sys.platform == "darwin":
+            root = os.path.join(home, "Library", "Application Support")
+        else:
+            root = data if os.path.isabs(data) else os.path.join(home, ".local", "share")
+    return os.path.join(root, "Meshwright")
+
+
 def _handoff():
-    root = os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")
-    path = os.path.join(root, "Meshwright", "inbox.json")
+    path = os.path.join(_own_folder(), "inbox.json")
     try:
         with open(path, encoding="utf-8") as handle:
             found = json.load(handle)

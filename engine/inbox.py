@@ -10,7 +10,7 @@ The window listens on the loopback only and answers two requests:
 
 What it will and will not do:
 - 127.0.0.1 only, on a port Windows chooses. The port and a token (new every run,
-  `secrets.token_urlsafe(32)`) are written to %LOCALAPPDATA%\\Meshwright\\inbox.json,
+  `secrets.token_urlsafe(32)`) are written to inbox.json in Meshwright's own folder,
   which only this Windows user can read. Every request carries the token in the
   `X-Meshwright-Token` header, compared with `hmac.compare_digest`; without it: 403.
 - A web page cannot use it. Anything a browser sends says where it comes from
@@ -44,7 +44,7 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from engine import i18n
+from engine import i18n, places
 from engine.validation import LOAD_EXTENSIONS, MAX_FILE_MB, ValidationError
 
 HANDOFF_NAME = "inbox.json"
@@ -65,10 +65,7 @@ class InboxError(ValidationError):
 
 
 def app_folder() -> str:
-    root = os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")
-    folder = os.path.join(root, "Meshwright")
-    os.makedirs(folder, exist_ok=True)
-    return folder
+    return places.own_folder()
 
 
 def handoff_file() -> str:

@@ -4,7 +4,7 @@ Crash recovery, and tabs that come back after Meshwright is closed and started a
 
 **The folder of one run of the window** (version 2, Phase 5)::
 
-    %LOCALAPPDATA%\\Meshwright\\sessions\\<run>\\workspace.json   the tabs, their order, the one on screen,
+    <own folder, engine/places.py>\\sessions\\<run>\\workspace.json   the tabs, their order, the one on screen,
                                                                  which process owns the folder, and how it ended
                                                \\tab-1\\tab.json  one tab's model: engine/park.py's bundle,
                                                \\tab-1\\*.npy     written last, so it is the commit marker
@@ -48,6 +48,8 @@ import weakref
 import numpy as np
 import trimesh
 
+from engine import places
+
 KEEP_STATES = 30
 
 RUN_FILE = "workspace.json"
@@ -66,10 +68,7 @@ _TAB_NAME = re.compile(r"^tab-(\d+)$")
 
 
 def sessions_root() -> str:
-    base = os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")
-    root = os.path.join(base, "Meshwright", "sessions")
-    os.makedirs(root, exist_ok=True)
-    return root
+    return places.own_folder("sessions")
 
 
 def _session_path(name) -> str | None:

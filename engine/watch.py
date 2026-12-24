@@ -37,7 +37,7 @@ import os
 import threading
 import time
 
-from engine import i18n
+from engine import i18n, places
 from engine.validation import LOAD_EXTENSIONS, ValidationError
 
 INTERVAL = 1.5
@@ -73,8 +73,7 @@ def _ours(path: str) -> bool:
 
 
 def _app_folder() -> str:
-    root = os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")
-    return os.path.join(root, "Meshwright")
+    return os.path.join(places.base(), "Meshwright")
 
 
 def _norm(path: str) -> str:

@@ -7,7 +7,7 @@ other file is. Nothing in a ZIP or a download is ever run: only model files and 
 pictures and side files a model reads (textures, .mtl, .bin) are taken out, each
 checked for type and size, and everything else is left in the archive.
 
-Where things go: %LOCALAPPDATA%\\Meshwright\\imports (one folder per ZIP) and
+Where things go, in Meshwright's own folder (engine/places.py): imports (one folder per ZIP) and
 ...\\downloads (one file per link). Both are tidied when something new arrives:
 anything older than KEEP_DAYS goes, and then the oldest until the two together are
 under KEEP_BYTES. The person's own ZIP is never touched.
@@ -34,7 +34,7 @@ import urllib.parse
 import urllib.request
 import zipfile
 
-from engine import i18n
+from engine import i18n, places
 from engine.validation import LOAD_EXTENSIONS, MAX_FILE_MB, ValidationError
 from engine.version import __version__
 
@@ -78,10 +78,7 @@ class ChooseModel(FetchError):
 
 # ---------------------------------------------------------------------- folders
 def _base(kind: str) -> str:
-    root = os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")
-    folder = os.path.join(root, "Meshwright", kind)
-    os.makedirs(folder, exist_ok=True)
-    return folder
+    return places.own_folder(kind)
 
 
 def imports_folder() -> str:

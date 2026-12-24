@@ -61,6 +61,10 @@ def launch_command():
             installed = os.path.join(base, *parts)
             if base and os.path.isfile(installed):
                 return [installed]
+    for app in ("/Applications/Meshwright.app", os.path.expanduser("~/Applications/Meshwright.app")):
+        installed = os.path.join(app, "Contents", "MacOS", "Meshwright")
+        if os.path.isfile(installed):
+            return [installed]
     root = os.path.dirname(os.path.dirname(_THIS_DIR))
     launcher = os.path.join(root, "packaging", "launcher.py")
     if os.path.isfile(launcher):

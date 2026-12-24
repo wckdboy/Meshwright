@@ -6,8 +6,8 @@ This is for the answers that are about *this machine*: where Blender was install
 which printer sits on the bench. Getting them wrong costs the person a hunt through
 folders, so once told, Meshwright should not ask again.
 
-Kept beside the crash-recovery snapshots in %LOCALAPPDATA%\\Meshwright, as one small
-JSON file. Failing to read or write it is never fatal: a locked-down profile or a
+Kept beside the crash-recovery snapshots in Meshwright's own folder
+(engine/places.py), as one small JSON file. Failing to read or write it is never fatal: a locked-down profile or a
 full disk should cost someone a remembered setting, not the ability to open a model.
 """
 import json
@@ -15,14 +15,13 @@ import os
 import threading
 import time
 
+from engine import places
+
 _lock = threading.Lock()
 
 
 def settings_file() -> str:
-    base = os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")
-    folder = os.path.join(base, "Meshwright")
-    os.makedirs(folder, exist_ok=True)
-    return os.path.join(folder, "settings.json")
+    return os.path.join(places.own_folder(), "settings.json")
 
 
 def _load():

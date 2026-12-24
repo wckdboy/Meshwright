@@ -53,7 +53,7 @@ import urllib.error
 import urllib.request
 import zipfile
 
-from engine import i18n, settings, update_helper
+from engine import i18n, places, settings, update_helper
 from engine.runtime import FROZEN, resource_path
 from engine.version import __version__
 
@@ -545,10 +545,7 @@ def _writable(folder: str) -> bool:
 
 # ================================================================ handing over
 def data_dir() -> str:
-    base = os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")
-    folder = os.path.join(base, "Meshwright", "updates")
-    os.makedirs(folder, exist_ok=True)
-    return folder
+    return places.own_folder("updates")
 
 
 def outcome_path() -> str:

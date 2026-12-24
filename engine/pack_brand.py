@@ -2,7 +2,7 @@
 A model pack's own look: a background picture instead of a plain colour, and a
 small logo in a corner of every picture and video, like a watermark.
 
-Both are kept in %LOCALAPPDATA%\\Meshwright\\pack-brand, with where the logo goes in
+Both are kept in pack-brand, in Meshwright's own folder (engine/places.py), with where the logo goes in
 settings.json, so they stay from one run to the next until the person replaces or
 removes them. The app's Model pack card draws them into the pictures and videos it
 renders; the pack's own pages (the index and the 3D preview) carry them too, so a
@@ -15,7 +15,7 @@ import tempfile
 
 from PIL import Image, ImageOps
 
-from engine import i18n
+from engine import i18n, places
 from engine import settings as SETTINGS
 
 CORNERS = ("top-left", "top-right", "bottom-left", "bottom-right")
@@ -35,10 +35,7 @@ class BrandError(ValueError):
 
 
 def folder() -> str:
-    base = os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")
-    path = os.path.join(base, "Meshwright", "pack-brand")
-    os.makedirs(path, exist_ok=True)
-    return path
+    return places.own_folder("pack-brand")
 
 
 def _whole(n) -> str:
