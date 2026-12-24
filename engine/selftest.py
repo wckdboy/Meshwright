@@ -275,12 +275,39 @@ def run(out_path=None) -> int:
             sizes.append(f"{ext} {os.path.getsize(path) // 1024} KB")
         return ", ".join(sizes)
 
+    def page_served():
+        """Seconds until the window's page is served. In a Mac app this once waited for ever (engine/desktop.py)."""
+        import threading
+        import urllib.request
+        import wsgiref.simple_server
+
+        from engine import desktop
+
+        desktop.serve_without_asking_names()
+        up, ended = threading.Event(), []
+
+        def page(environ, start):
+            start("200 OK", [])
+            return [b"page"]
+
+        def serve():
+            with wsgiref.simple_server.make_server("127.0.0.1", 0, page) as server:
+                ended.append(server.server_port)
+                up.set()
+                server.handle_request()
+        started = time.monotonic()
+        threading.Thread(target=serve, daemon=True).start()
+        assert up.wait(5), "the window's page is not served: the window would stay empty"
+        with urllib.request.urlopen(f"http://127.0.0.1:{ended[0]}/", timeout=5) as answer:
+            assert answer.read() == b"page"
+        return time.monotonic() - started
+
     def window_stack():
         if sys.platform == "darwin":
             from engine import desktop_mac
             from webview.platforms import cocoa
             assert desktop_mac.menu_bar(None).numberOfItems() == 7
-            return f"renderer {cocoa.renderer}"
+            return f"renderer {cocoa.renderer}, page served in {page_served():.2f} s"
         if os.name != "nt":
             from PySide6 import QtWebEngineCore
             from engine import desktop_linux

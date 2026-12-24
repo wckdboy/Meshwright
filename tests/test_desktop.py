@@ -181,3 +181,21 @@ def test_the_comfyui_nodes_look_where_meshwright_writes(tmp_path, monkeypatch):
             for key, value in told.items():
                 monkeypatch.setenv(key, value)
             assert node._own_folder() == os.path.join(places.base(), "Meshwright")
+
+
+def test_the_pages_server_starts_without_asking_the_network(monkeypatch):
+    """In the Mac app the question what 127.0.0.1 is called was never answered, and the window stayed empty."""
+    import http.server
+    import socket
+    import wsgiref.simple_server
+
+    monkeypatch.setattr(http.server.HTTPServer, "server_bind", http.server.HTTPServer.server_bind)     # put back afterwards
+    desktop.serve_without_asking_names()
+
+    def asked(*a):
+        raise AssertionError("asked the network for a name")
+    for name in ("getfqdn", "gethostbyaddr"):
+        monkeypatch.setattr(socket, name, asked)
+    server = wsgiref.simple_server.make_server("127.0.0.1", 0, lambda environ, start: [])
+    server.server_close()
+    assert server.server_name == "127.0.0.1" and server.server_port > 0

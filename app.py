@@ -2583,6 +2583,8 @@ def main(open_paths=()):
     except Exception:                           # noqa: BLE001 - English is always there
         traceback.print_exc()
     drawn_by = {}
+    if sys.platform != "win32":
+        desktop.serve_without_asking_names()
     if sys.platform.startswith("linux"):
         from engine import desktop_linux
         trouble = desktop_linux.trouble()

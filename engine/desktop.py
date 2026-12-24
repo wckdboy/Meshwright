@@ -145,6 +145,23 @@ def language() -> str:
     return ""
 
 
+def serve_without_asking_names() -> None:
+    """
+    On a Mac and on Linux: let the page's own server start without looking up its name.
+
+    Python's web server asks the network what 127.0.0.1 is called before it answers anyone. In
+    a Mac app that question got no answer, and the window stayed empty for good. Nothing uses
+    the name.
+    """
+    import http.server
+    import socketserver
+
+    def server_bind(self):
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
+    http.server.HTTPServer.server_bind = server_bind
+
+
 def message(title: str, text: str) -> bool:
     """
     A message box when there is no window of our own to say something in, on a Mac and on Linux.

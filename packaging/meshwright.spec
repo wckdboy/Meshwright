@@ -1,8 +1,9 @@
 # -*- mode: python ; coding: utf-8 -*-
 """
-PyInstaller recipe for Meshwright.exe — Geekatplay Studio.
+PyInstaller recipe for Meshwright.exe, Meshwright.app and the Linux program — Geekatplay Studio.
 
-Do not run this directly; packaging\\build.ps1 does, and checks the result.
+Do not run this directly; packaging\\build.ps1 (Windows) and packaging/build.sh (macOS, Linux)
+do, and check the result.
 
 Two editions, chosen with MESHWRIGHT_EDITION:
 
@@ -32,6 +33,8 @@ if EDITION not in ("full", "lite"):
     raise SystemExit(f"MESHWRIGHT_EDITION must be 'full' or 'lite', not '{EDITION}'")
 
 GPL_ENGINES = ["pymeshlab", "pymeshfix"]
+WINDOWS, MAC = sys.platform == "win32", sys.platform == "darwin"
+LINUX = not WINDOWS and not MAC
 
 SITE = None
 for entry in sys.path:
@@ -74,12 +77,13 @@ datas += [(os.path.join(ROOT, "engine", "data", "printer_limits.json"), os.path.
 datas += tree(os.path.join(ROOT, "engine", "data", "knowledge"), os.path.join("engine", "data", "knowledge"))
 # The script that runs the next Meshwright-Setup once this program has closed (engine.updater).
 # It is a file on disk, not Python, so the analysis cannot find it.
-datas += [(os.path.join(ROOT, "scripts", "Run-SetupUpdate.ps1"), "scripts")]
+if WINDOWS:
+    datas += [(os.path.join(ROOT, "scripts", "Run-SetupUpdate.ps1"), "scripts")]
 
 # importlib.metadata needs the .dist-info folders for the About panel's version table.
 for dist in ("trimesh", "numpy", "scipy", "pymeshlab", "manifold3d", "pymeshfix", "fast_simplification",
              "pyQuadriFlow", "pywebview", "mcp", "ufbx", "xatlas", "pillow", "opencv-python", "rtree",
-             "embreex", "fonttools",
+             "embreex", "fonttools", "PySide6", "QtPy",
              "lxml", "shapely", "scikit-image"):
     if EDITION == "lite" and dist in GPL_ENGINES:
         continue                                                       # not in this build: do not claim it
@@ -90,7 +94,8 @@ for dist in ("trimesh", "numpy", "scipy", "pymeshlab", "manifold3d", "pymeshfix"
 
 # ------------------------------------------------------------------ native code
 binaries = []
-quadriflow_dll = os.path.join(SITE, "pyQuadriFlow", "clib", "ctypes_QuadriFlow.dll")
+quadriflow_dll = os.path.join(SITE, "pyQuadriFlow", "clib",
+                              "ctypes_QuadriFlow." + ("dll" if WINDOWS else "dylib" if MAC else "so"))
 if os.path.exists(quadriflow_dll):
     # Loaded by ctypes from a path built off __file__, which PyInstaller's analysis
     # cannot see — so it has to be placed by hand, exactly where the loader looks.
@@ -105,12 +110,6 @@ hiddenimports = [
     "engine._batch_worker",
     # Imported lazily from app.py when the ComfyUI button is pressed.
     "scripts.install_comfyui_nodes",
-    # pywebview picks its Windows backend by name.
-    "webview.platforms.winforms",
-    "webview.platforms.edgechromium",
-    "clr_loader",
-    "pythonnet",
-    "_cffi_backend",
     "mcp_server",
     # Imported lazily from app.py when the resource monitor first asks; named here so a
     # change to that import cannot quietly drop psutil from the build.
@@ -158,6 +157,15 @@ hiddenimports = [
     "engine.updater",
     "engine.update_helper",
 ]
+# pywebview picks its backend by name, and app.py imports what each desktop needs only there.
+if WINDOWS:
+    hiddenimports += ["webview.platforms.winforms", "webview.platforms.edgechromium", "clr_loader", "pythonnet",
+                      "_cffi_backend"]
+elif MAC:
+    hiddenimports += ["webview.platforms.cocoa", "engine.desktop_mac"]
+else:
+    hiddenimports += ["webview.platforms.qt", "engine.desktop_linux", "qtpy", "PySide6.QtWebEngineWidgets",
+                      "PySide6.QtWebEngineCore", "PySide6.QtWebChannel", "PySide6.QtNetwork"]
 # Only trimesh is swept: it loads its file-format handlers by name. The others are
 # reached by ordinary imports, which the analysis follows on its own — and sweeping
 # them backfires: mcp.cli calls sys.exit() when the optional `typer` is missing, which
@@ -178,9 +186,11 @@ hiddenimports += collect_submodules("fontTools.pens", on_error="ignore")
 excludes = [
     "tkinter", "matplotlib", "IPython", "jupyter", "notebook",
     "pytest", "_pytest", "ruff", "sphinx", "docutils",
-    "PyQt5", "PyQt6", "PySide2", "PySide6", "wx", "gi", "gtk",
+    "PyQt5", "PyQt6", "PySide2", "wx", "gi", "gtk",
     "pyglet", "pyrender", "vtk", "vtkmodules",
 ]
+if not LINUX:
+    excludes += ["PySide6"]        # draws the window on Linux only
 if EDITION == "lite":
     excludes += GPL_ENGINES
 
@@ -206,7 +216,7 @@ a = Analysis(                                                          # noqa: F
 # leaves skimage.measure hollow — the compiled parts present, the map to them missing — and the
 # voxel-remesh repair stage, which needs marching cubes, silently stops working.
 _DROP_SUFFIXES = (".lib", ".pdb", ".exp", ".h", ".hpp")
-_DROP_PARTS = ("opencv_videoio_ffmpeg", "/pymeshlab/tests/")
+_DROP_PARTS = ("opencv_videoio_ffmpeg", "/pymeshlab/tests/", "qtwebengine_devtools_resources")
 
 
 def keep(entry):
@@ -225,7 +235,7 @@ exe = EXE(                                                             # noqa: F
     [],
     exclude_binaries=True,
     name="Meshwright",
-    icon=os.path.join(ROOT, "ui", "assets", "icon.ico"),
+    icon=os.path.join(ROOT, "ui", "assets", "icon.ico" if WINDOWS else "icon.png"),
     version=os.path.join(SPECPATH, "version_info.txt") if os.path.exists(os.path.join(SPECPATH, "version_info.txt")) else None,  # noqa: F821
     console=False,                 # a window program: no black console box behind it
     upx=False,                     # UPX makes antivirus suspicious and start-up slower
@@ -240,3 +250,39 @@ coll = COLLECT(                                                        # noqa: F
     upx=False,
     name="Meshwright",
 )
+
+if MAC:
+    from engine.version import __version__
+
+    # What Finder offers Meshwright for. "Alternate": it never becomes a format's own program by
+    # itself. By the type macOS knows a format by where it has one, and by the ending for all.
+    known = {"stl": "public.standard-tesselated-geometry-format", "obj": "public.geometry-definition-format",
+             "glb": "org.khronos.glb", "gltf": "org.khronos.gltf", "ply": "public.polygon-file-format",
+             "dae": "org.khronos.collada.digital-asset-exchange"}
+    role = {"CFBundleTypeName": "3D model", "CFBundleTypeRole": "Editor", "LSHandlerRank": "Alternate"}
+    documents = [{**role, "LSItemContentTypes": sorted(known.values())},
+                 {**role, "CFBundleTypeExtensions": [*known, "3mf", "fbx", "off", "3ds", "blend"]}]
+    folder_use = "Meshwright lists the models in this folder when you look for one to open."
+    app = BUNDLE(                                                      # noqa: F821
+        coll,
+        name="Meshwright.app",
+        icon=os.path.join(ROOT, "ui", "assets", "icon.png"),
+        bundle_identifier="com.geekatplay.meshwright",
+        version=__version__,
+        info_plist={
+            "CFBundleDisplayName": "Meshwright",
+            "NSHumanReadableCopyright": "Copyright © 2026 Geekatplay Studio - Vladimir Chopine",
+            "LSApplicationCategoryType": "public.app-category.graphics-design",
+            "NSHighResolutionCapable": True,
+            "NSRequiresAquaSystemAppearance": False,
+            "CFBundleDocumentTypes": documents,
+            "CFBundleLocalizations": ["en", "ru"],
+            # The page comes from this computer (127.0.0.1), and nothing else is allowed without https.
+            "NSAppTransportSecurity": {"NSAllowsLocalNetworking": True},
+            "NSDesktopFolderUsageDescription": folder_use,
+            "NSDocumentsFolderUsageDescription": folder_use,
+            "NSDownloadsFolderUsageDescription": folder_use,
+            "NSRemovableVolumesUsageDescription": folder_use,
+            "NSNetworkVolumesUsageDescription": folder_use,
+        },
+    )

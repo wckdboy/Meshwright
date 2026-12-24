@@ -105,40 +105,44 @@ def _files() -> tuple[str, str]:
             os.path.join(data, "icons", "hicolor", "512x512", "apps", f"{APP_ID}.png"))
 
 
-def add_to_menu(program: str, icon: str) -> str:
-    """Put Meshwright in the applications menu and among the programs that open a model."""
-    entry, picture = _files()
-    text = "\n".join((
+def entry(program: str) -> str:
+    """The text of the menu entry that starts `program`."""
+    return "\n".join((
         "[Desktop Entry]", "Type=Application", "Name=Meshwright", "GenericName=3D model repair",
         "Comment=Check, repair and prepare 3D models for printing",
         "Comment[ru]=Проверка, ремонт и подготовка 3D-моделей к печати",
         f"Exec={_quoted(program)} %f", f"Icon={APP_ID}", "Terminal=false", "Categories=Graphics;3DGraphics;",
         f"MimeType={';'.join(_TYPES)};", "StartupWMClass=Meshwright", ""))
-    for path in (entry, picture):
+
+
+def add_to_menu(program: str, icon: str) -> str:
+    """Put Meshwright in the applications menu and among the programs that open a model."""
+    path_of_entry, picture = _files()
+    for path in (path_of_entry, picture):
         os.makedirs(os.path.dirname(path), exist_ok=True)
     shutil.copyfile(icon, picture)
-    with open(entry, "w", encoding="utf-8") as out:
-        out.write(text)
-    _refresh(entry)
-    return entry
+    with open(path_of_entry, "w", encoding="utf-8") as out:
+        out.write(entry(program))
+    _refresh(path_of_entry)
+    return path_of_entry
 
 
 def remove_from_menu() -> bool:
     """Take it out again. False when it was not there."""
-    entry, picture = _files()
-    there = os.path.exists(entry)
-    for path in (entry, picture):
+    path_of_entry, picture = _files()
+    there = os.path.exists(path_of_entry)
+    for path in (path_of_entry, picture):
         if os.path.exists(path):
             os.remove(path)
-    _refresh(entry)
+    _refresh(path_of_entry)
     return there
 
 
-def _refresh(entry: str) -> None:
+def _refresh(path_of_entry: str) -> None:
     """Desktops notice the file by themselves; which programs open a type is kept in a list of its own."""
     tool = shutil.which("update-desktop-database")
     if tool:
-        subprocess.run([tool, os.path.dirname(entry)], capture_output=True, check=False,
+        subprocess.run([tool, os.path.dirname(path_of_entry)], capture_output=True, check=False,
                        env=desktop.outside_environment())
 
 

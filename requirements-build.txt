@@ -1,4 +1,4 @@
-# Meshwright — tools for building the Windows program and installer
+# Meshwright — tools for building the program (Windows, macOS, Linux)
 #
 #     .venv\Scripts\python -m pip install -r requirements-build.txt
 #     powershell -File packaging\build.ps1

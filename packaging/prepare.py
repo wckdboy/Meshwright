@@ -1,5 +1,5 @@
 """
-Build helpers, run by packaging\\build.ps1 with the project's .venv python.
+Build helpers, run by packaging\\build.ps1 and packaging/build.sh with the project's .venv python.
 
     prepare.py version-info               writes packaging\\version_info.txt (before the freeze)
     prepare.py notices <edition>          writes THIRD_PARTY_NOTICES.txt into dist\\Meshwright (after it)
@@ -24,6 +24,8 @@ from engine.version import __version__
 
 HERE = os.path.join(ROOT, "packaging")
 DIST = os.path.join(ROOT, "dist", "Meshwright")
+# A Mac app is signed as a whole, so its notices go where such files belong: inside, before the signing.
+NOTICES = os.path.join(ROOT, "dist", "Meshwright.app", "Contents", "Resources") if sys.platform == "darwin" else DIST
 WORK = os.path.join(ROOT, "build", "work", "meshwright")
 
 GPL_ENGINES = {"pymeshlab", "pymeshfix"}
@@ -76,7 +78,7 @@ def _bundled_top_level():
     if os.path.isdir(internal):
         for item in os.listdir(internal):
             base = item.split(".")[0]
-            if base and not base.endswith(("-info", "libs")) and not item.lower().endswith(".dll"):
+            if base and not base.endswith(("-info", "libs")) and not item.lower().endswith((".dll", ".dylib", ".so")):
                 names.add(base)
     return names
 
@@ -137,6 +139,13 @@ def notices(edition):
             "A build that leaves these components out can be made from the same source (see packaging/README.md).",
             "",
         ]
+    if any(n.lower().startswith("pyside6") for n in entries):
+        lines += [
+            "QT",
+            "The window is drawn with Qt through PySide6, used under the GNU LGPL v3. Their libraries are files of",
+            "their own in this program and can be replaced. Their source code is available from https://code.qt.io",
+            "",
+        ]
     lines += ["COMPONENTS", "=" * 10]
     for name in entries:
         meta = chosen[name].metadata
@@ -148,13 +157,13 @@ def notices(edition):
         lines += ["", f"##### {chosen[name].metadata['Name']} {chosen[name].metadata['Version']}",
                   text or "(no licence file is distributed with this package; see its home page)"]
 
-    os.makedirs(DIST, exist_ok=True)
-    path = os.path.join(DIST, "THIRD_PARTY_NOTICES.txt")
+    os.makedirs(NOTICES, exist_ok=True)
+    path = os.path.join(NOTICES, "THIRD_PARTY_NOTICES.txt")
     with open(path, "w", encoding="utf-8") as handle:
         handle.write("\n".join(lines) + "\n")
     print(f"wrote {path}: {len(entries)} components, {os.path.getsize(path) // 1024} KB")
     # PyInstaller tucks data files under _internal\; the licence belongs beside the exe.
-    shutil.copyfile(os.path.join(ROOT, "LICENSE"), os.path.join(DIST, "LICENSE"))
+    shutil.copyfile(os.path.join(ROOT, "LICENSE"), os.path.join(NOTICES, "LICENSE"))
 
 
 # ------------------------------------------------------------------ verification
