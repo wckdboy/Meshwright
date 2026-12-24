@@ -14,6 +14,11 @@ helper has no use for it.
     Meshwright.exe --selftest           check that everything packaged actually works
     Meshwright.exe --selftest-out F     ...and write the report to F
     Meshwright.exe --version
+    --add-to-menu, --remove-from-menu   Linux: the entry in the applications menu
+
+On a Mac the program is Meshwright.app/Contents/MacOS/Meshwright, on Linux the AppImage, and
+from source start.sh; all take the same words. Finder hands a Mac program its models another
+way (engine/desktop_mac.py).
 """
 import contextlib
 import os
@@ -64,6 +69,11 @@ def _report_startup_failure(exc):
                   "to Geekatplay Studio."
             )
             ctypes.windll.user32.MessageBoxW(None, message, "Meshwright", 0x10)
+    else:
+        with contextlib.suppress(Exception):
+            from engine import desktop
+            desktop.message("Meshwright", "Meshwright could not start.\n\n"
+                            f"{type(exc).__name__}: {exc}" + (f"\n\nThe full details were saved to:\n{where}" if where else ""))
 
 
 def main(argv):
@@ -77,6 +87,9 @@ def main(argv):
         from engine.selftest import run
         return run(_value_of("--selftest-out", argv))
 
+    if "--add-to-menu" in argv or "--remove-from-menu" in argv:
+        return _menu("--add-to-menu" in argv)
+
     if "--mcp" in argv:
         import mcp_server
         mcp_server.main()
@@ -87,6 +100,19 @@ def main(argv):
         return 0
     import app
     return app.main(models[:1])
+
+
+def _menu(add: bool) -> int:
+    """Linux: Meshwright in the applications menu, or out of it again."""
+    if not sys.platform.startswith("linux"):
+        print("Only Linux needs this. On a Mac, put Meshwright in the Applications folder.", flush=True)
+        return 2
+    from engine import desktop_linux, runtime
+    if add:
+        print(desktop_linux.add_to_menu(desktop_linux.program(), runtime.resource_path("ui", "assets", "icon.png")), flush=True)
+    elif not desktop_linux.remove_from_menu():
+        print("Meshwright was not in the applications menu.", flush=True)
+    return 0
 
 
 _STARTING = {"mutex": None}
@@ -100,6 +126,7 @@ def _sent_to_open_window(path, wait: float = START_WAIT) -> bool:
     process starts one with the model, which explains anything wrong with it.
     """
     import time
+
     from engine import inbox
     from engine.validation import ValidationError
 
@@ -141,7 +168,12 @@ def _another_is_starting() -> bool:
     """Whether another Meshwright started with a model holds the start-up mutex. This
     process takes it otherwise, and keeps it while it runs."""
     if os.name != "nt":
-        return False
+        from engine import places
+        try:
+            _STARTING["mutex"] = _STARTING["mutex"] or places.hold("opening-a-model")
+        except OSError:
+            return False
+        return _STARTING["mutex"] is None
     import ctypes
     kernel = ctypes.WinDLL("kernel32", use_last_error=True)
     kernel.CreateMutexW.restype = ctypes.c_void_p
@@ -161,7 +193,8 @@ def _tell(text: str) -> None:
             import ctypes
             ctypes.windll.user32.MessageBoxW(None, text, "Meshwright", 0x40)
             return
-    print(text, flush=True)
+    from engine import desktop
+    desktop.message("Meshwright", text)
 
 
 if __name__ == "__main__":

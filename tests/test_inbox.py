@@ -440,16 +440,17 @@ def test_open_with_several_files_at_once_shares_one_new_window(model, monkeypatc
 
 
 def test_the_start_up_mutex_is_held_by_the_first_only():
-    if os.name != "nt":
-        pytest.skip("Windows")
     first, second = _launcher(), _launcher()
     try:
         assert first._another_is_starting() is False
         assert second._another_is_starting() is True
     finally:
-        import ctypes
-        if first._STARTING["mutex"]:
-            ctypes.windll.kernel32.CloseHandle(ctypes.c_void_p(first._STARTING["mutex"]))
+        held = first._STARTING["mutex"]
+        if held and os.name == "nt":
+            import ctypes
+            ctypes.windll.kernel32.CloseHandle(ctypes.c_void_p(held))
+        elif held:
+            held.close()
 
 
 def test_a_node_refusal_without_words_still_says_something(monkeypatch, tmp_path):

@@ -25,6 +25,7 @@ import tempfile
 import time
 import traceback
 
+from engine import i18n
 from engine.runtime import FROZEN, resource_path
 from engine.version import __version__
 
@@ -275,8 +276,18 @@ def run(out_path=None) -> int:
         return ", ".join(sizes)
 
     def window_stack():
+        if sys.platform == "darwin":
+            from engine import desktop_mac
+            from webview.platforms import cocoa
+            assert desktop_mac.menu_bar(None).numberOfItems() == 7
+            return f"renderer {cocoa.renderer}"
         if os.name != "nt":
-            return "not Windows"
+            from PySide6 import QtWebEngineCore
+            from engine import desktop_linux
+            trouble = desktop_linux.trouble()
+            # A build machine has no desktop to open a window on; the libraries must still be there.
+            assert trouble in (None, i18n.t("engine.app.window.no_desktop")), trouble
+            return f"Qt {QtWebEngineCore.qWebEngineVersion()}, Chromium {QtWebEngineCore.qWebEngineChromiumVersion()}"
         from webview.platforms import winforms
         assert winforms.renderer != "mshtml", "WebView2 is missing - the window would be drawn by Internet Explorer"
         return f"renderer {winforms.renderer}"
@@ -356,7 +367,7 @@ def run(out_path=None) -> int:
     steps = [
         ("core libraries import", lambda: None, None),
         ("program files present", files, None),
-        ("window (WebView2)", window_stack, None),
+        ("window", window_stack, None),
         ("load the built-in demo", demo, None),
         ("repair", repair, None),
         ("load a 20k-face sphere", sphere, None),

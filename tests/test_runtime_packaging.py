@@ -183,6 +183,7 @@ def test_the_missing_runtime_dialog_offers_the_download_and_opens_it_on_yes(monk
     import webbrowser
     monkeypatch.setattr(webbrowser, "open", lambda url: opened.append(url))
 
+    monkeypatch.setattr(sys, "platform", "win32")
     app._explain_window_failure("the WebView2 runtime is not installed")
     assert shown["ask"] is True
     assert "WebView2" in shown["text"] and "free" in shown["text"]
@@ -198,8 +199,19 @@ def test_saying_no_to_the_dialog_does_not_open_a_browser(monkeypatch):
     assert opened == []
 
 
+@pytest.mark.parametrize("system, words", [("darwin", "Installing it again"), ("linux", "sudo apt install libxcb-cursor0")])
+def test_a_window_that_cannot_open_says_what_helps_on_this_system(system, words, monkeypatch):
+    shown = []
+    monkeypatch.setattr(app, "_show_message", lambda title, text, ask=False: shown.append((text, ask)))
+    monkeypatch.setattr(sys, "platform", system)
+    app._explain_window_failure("libxcb-cursor.so.0: cannot open shared object file")
+    text, ask = shown[0]
+    assert words in text and "libxcb-cursor.so.0: cannot open" in text
+    assert "WebView2" not in text and not ask
+
+
 # ------------------------------------------------------------------ startup failures are visible
-def test_a_startup_crash_is_written_down_and_shown(monkeypatch, tmp_path):
+def test_a_startup_crash_is_written_down_and_shown(monkeypatch, tmp_path, message_boxes):
     """The installed program has no console; without this it would just vanish."""
     import ctypes
     import importlib.util
@@ -231,6 +243,8 @@ def test_a_startup_crash_is_written_down_and_shown(monkeypatch, tmp_path):
     assert report.exists() and "DLL load failed" in report.read_text(encoding="utf-8")
     if os.name == "nt":
         assert boxes and "could not start" in boxes[0][1] and str(report) in boxes[0][1]
+    elif sys.platform == "darwin":
+        assert "could not start" in message_boxes[0][-1] and str(report) in message_boxes[0][-1]
 
 
 # ------------------------------------------------------------------ the self-test itself

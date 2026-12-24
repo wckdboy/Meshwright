@@ -2423,7 +2423,7 @@ def _show_message(title: str, text: str, ask: bool = False) -> bool:
     never seen. This is the only way a person finds out why nothing happened.
     """
     if os.name != "nt":
-        print(f"{title}\n{text}", flush=True)
+        desktop.message(title, text)
         return False
     import ctypes
     MB_YESNO, MB_ICONQUESTION, MB_ICONERROR, IDYES = 0x4, 0x20, 0x10, 6
@@ -2454,6 +2454,14 @@ def _webview2_missing() -> bool:
 
 def _explain_window_failure(reason: str, detail: str = "") -> None:
     """Tell the person what is missing and offer to open the page that fixes it."""
+    if sys.platform != "win32":
+        words = _i18n.t("engine.app.window.failed")
+        if sys.platform != "darwin":
+            from engine import desktop_linux
+            words = _i18n.t("engine.app.window.linux", apt=desktop_linux.APT, dnf=desktop_linux.DNF)
+        _show_message(_i18n.t("engine.app.webview.title"),
+                      words + "\n\n" + _i18n.t("engine.app.webview.detail", detail=detail or reason))
+        return
     print(flush=True)
     print(_i18n.t("engine.app.webview.no_window", why=reason), flush=True)
     print(_i18n.t("engine.app.webview.draws"), flush=True)
@@ -2572,6 +2580,16 @@ def main(open_paths=()):
         _i18n.set_language(_i18n.startup_language())
     except Exception:                           # noqa: BLE001 - English is always there
         traceback.print_exc()
+    drawn_by = {}
+    if sys.platform.startswith("linux"):
+        from engine import desktop_linux
+        trouble = desktop_linux.trouble()
+        if trouble:
+            _explain_window_failure(trouble)
+            return 1
+        desktop_linux.set_up()
+        # Told, because pywebview would take GTK first, which the window's place knows nothing of.
+        drawn_by = {"gui": "qt", "icon": resource_path("ui", "assets", "icon.png")}
     api = AppApi()
     # The tabs of last time, as a browser's come back (docs/design/MODEL_TABS.md §5f):
     # put away on disk, so this reads only each one's description. Never fatal.
@@ -2709,7 +2727,7 @@ def main(open_paths=()):
         except Exception:                        # noqa: BLE001 - a cache left alone is not a reason to stop
             traceback.print_exc()
         webview.start(debug=False, private_mode=False, storage_path=storage,
-                      http_port=_page_port())
+                      http_port=_page_port(), **drawn_by)
     except Exception as exc:
         # The window itself failed to open — almost always a missing web view
         # runtime rather than anything to do with meshes. Say which.

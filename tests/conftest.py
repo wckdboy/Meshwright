@@ -42,6 +42,15 @@ def _english_again():
     os.environ["MESHWRIGHT_LANG"] = "en"
 
 
+@pytest.fixture(autouse=True)
+def message_boxes(monkeypatch):
+    """The commands that would have shown a message box on a Mac or on Linux; none is shown."""
+    from engine import desktop
+    asked = []
+    monkeypatch.setattr(desktop, "_show_box", lambda command: asked.append(command) or True)
+    return asked
+
+
 @pytest.fixture
 def unwritable():
     """`with unwritable(path):` makes saving to `path` fail, the way each system does it.

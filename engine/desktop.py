@@ -143,3 +143,31 @@ def language() -> str:
         if os.environ.get(key):
             return os.environ[key]
     return ""
+
+
+def message(title: str, text: str) -> bool:
+    """
+    A message box when there is no window of our own to say something in, on a Mac and on Linux.
+    False when there was no way to show one; the text is printed either way.
+    """
+    print(f"{title}\n{text}", flush=True)
+    if sys.platform == "darwin":
+        ask = 'display dialog (item 2 of argv) with title (item 1 of argv) buttons {"OK"} default button 1 with icon caution'
+        script = ("on run argv", ask, "end run")
+        tries = [["/usr/bin/osascript", *(part for line in script for part in ("-e", line)), title, text]]
+    elif sys.platform == "win32" or not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
+        return False
+    else:
+        tries = [["zenity", "--error", "--no-markup", f"--title={title}", f"--text={text}"],
+                 ["kdialog", "--title", title, "--error", text],
+                 ["xmessage", "-center", "-title", title, text]]
+    return any(_show_box(command) for command in tries if os.path.isabs(command[0]) or shutil.which(command[0]))
+
+
+def _show_box(command: list[str]) -> bool:
+    """Show it and wait until it is closed. (The tests put something else here: no box on a real screen.)"""
+    with contextlib.suppress(OSError):
+        subprocess.run(command, env=outside_environment(), stdin=subprocess.DEVNULL,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+        return True
+    return False
