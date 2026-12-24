@@ -62,7 +62,8 @@ A good order of work:
    (a file made in cm, m or inches) or set_size,
    check_walls + thicken_walls, check_printer for one machine.
    A bumpy or rippled surface: smooth (strength 0.01..1; it does not shrink the model).
-4. For a lighter model: simplify (by fraction) or retopologize (to a face count); rebake=true keeps the texture.
+4. For a lighter model: simplify (by fraction) or retopologize (to a face count); rebake=true keeps the texture and the look of the detail
+   (a normal map baked from the shape, also for a model with no texture).
 5. For multi-colour printing: colour_info, reduce_colours, then recolour / merge_colours / set_filament_colour.
    To print a textured model in many colours by mixing cyan, magenta, yellow, white and black:
    make_full_colour, mix_preview, then export_full_colour (tell the person its slicer_steps).
@@ -687,8 +688,9 @@ async def smooth(ctx: Context, strength: float = 0.5, keep_sharp: bool = True, k
 
 @mcp.tool(**_hints("Simplify", **EDIT))
 async def simplify(ctx: Context, keep_fraction: float = 0.5, force: bool = False, rebake: bool = False) -> str:
-    """Quadric decimation. keep_fraction=0.5 keeps half of the faces. rebake=True gives a textured
-    model a fresh UV layout and bakes its texture onto it from the detailed surface."""
+    """Quadric decimation. keep_fraction=0.5 keeps half of the faces. rebake=True gives the model a
+    fresh UV layout and bakes onto it from the detailed surface: its texture, if it has one, and a normal
+    map made from the shape that keeps the light on the detail (info.rebake.detail_deg: how far, on average)."""
     return await _run(ctx, service.simplify, keep_fraction, force, rebake, heavy="simplify")
 
 
@@ -699,7 +701,8 @@ async def retopologize(target_faces: int, ctx: Context, method: str = "quadriflo
     method: quadriflow (clean curvature-aligned quads, best for organic/low-poly), isotropic (uniform triangles),
     quadric (topology-preserving collapse, keeps hard edges). Reports surface deviation in mm, measured
     both ways: info.deviation.relative_pct is the worse direction, lost_pct is original detail missing
-    from the result (fingers, edges melted away). lost_pct of 5 or more: suggest a higher face count."""
+    from the result (fingers, edges melted away). lost_pct of 5 or more: suggest a higher face count.
+    rebake=True: a fresh UV layout, the texture and a normal map from the detailed shape, as for simplify."""
     return await _run(ctx, service.retopo, target_faces, method, preserve_sharp, adaptive, rebake,
                       heavy="retopo")
 
