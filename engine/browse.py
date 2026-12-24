@@ -30,6 +30,7 @@ import threading
 import time
 
 from engine import i18n
+from engine.places import own_folder
 from engine.quicklook import READERS, size_text
 from engine.validation import LOAD_EXTENSIONS
 
@@ -68,10 +69,7 @@ _UNREACHABLE = object()
 
 
 def state_file() -> str:
-    base = os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")
-    folder = os.path.join(base, "Meshwright")
-    os.makedirs(folder, exist_ok=True)
-    return os.path.join(folder, "browser.json")
+    return os.path.join(own_folder(), "browser.json")
 
 
 class _Unreadable(dict):
@@ -399,10 +397,7 @@ def history() -> dict:
 
 # --------------------------------------------------------------------------- history pictures
 def thumbs_dir() -> str:
-    base = os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")
-    folder = os.path.join(base, "Meshwright", "thumbs")
-    os.makedirs(folder, exist_ok=True)
-    return folder
+    return own_folder("thumbs")
 
 
 def thumb_key(path: str, stat) -> str:
@@ -558,7 +553,12 @@ def history_picture(path: str) -> dict:
 
 
 # --------------------------------------------------------------------------- where to look
-def _drives() -> list[dict]:
+# Where a Mac and Linux put a disk or a memory stick that is plugged in.
+_MOUNTS = ("/Volumes", os.path.join("/media", os.path.basename(os.path.expanduser("~"))),
+           os.path.join("/run/media", os.path.basename(os.path.expanduser("~"))), "/mnt")
+
+
+def _drives(mounts=_MOUNTS) -> list[dict]:
     """
     The drives on this machine, without touching any of them.
 
@@ -567,7 +567,17 @@ def _drives() -> list[dict]:
     both come out of memory Windows already has.
     """
     if os.name != "nt":
-        return [{"label": "/", "path": "/", "kind": "drive"}]
+        found = [{"label": "/", "path": "/", "kind": "drive"}]
+        for folder in mounts:
+            try:
+                with os.scandir(folder) as entries:
+                    # A Mac lists its own disk there too, as a link to "/".
+                    found += [{"label": e.name, "path": e.path + "/", "kind": "drive"} for e in
+                              sorted(entries, key=lambda e: e.name.lower())
+                              if not e.name.startswith(".") and not e.is_symlink() and e.is_dir()]
+            except OSError:
+                continue
+        return found
     import ctypes
     out = []
     try:

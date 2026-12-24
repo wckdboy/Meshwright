@@ -12,6 +12,7 @@ import glob
 import importlib.util
 import json
 import os
+import shlex
 import shutil
 import subprocess
 import sys
@@ -26,7 +27,10 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 def server_command() -> dict:
     """How to start this installation's MCP server: {command, args, ready, problem}."""
     if getattr(sys, "frozen", False):
-        return {"command": sys.executable, "args": ["--mcp"], "ready": True, "problem": None}
+        # An AppImage unpacks itself somewhere new each time: the file itself is what stays.
+        appimage = os.environ.get("APPIMAGE", "")
+        command = appimage if os.path.isfile(appimage) else sys.executable
+        return {"command": command, "args": ["--mcp"], "ready": True, "problem": None}
     python = os.path.join(ROOT, ".venv", "Scripts", "python.exe")
     if not os.path.isfile(python):
         python = sys.executable
@@ -39,7 +43,7 @@ def server_command() -> dict:
 
 
 def desktop_config_paths(appdata: str | None = None, localappdata: str | None = None) -> list[str]:
-    """Claude Desktop's settings files on this PC: the ordinary install, and the Microsoft Store one."""
+    """Claude Desktop's settings files here: the ordinary install, and on Windows the Microsoft Store one."""
     appdata = appdata if appdata is not None else os.environ.get("APPDATA", "")
     localappdata = localappdata if localappdata is not None else os.environ.get("LOCALAPPDATA", "")
     found = []
@@ -48,11 +52,17 @@ def desktop_config_paths(appdata: str | None = None, localappdata: str | None = 
     if localappdata:
         pattern = os.path.join(localappdata, "Packages", "Claude_*", "LocalCache", "Roaming", "Claude")
         found += [os.path.join(folder, CONFIG_NAME) for folder in sorted(glob.glob(pattern))]
+    if sys.platform != "win32":
+        home = os.path.expanduser("~")
+        folder = (os.path.join(home, "Library", "Application Support") if sys.platform == "darwin"
+                  else os.environ.get("XDG_CONFIG_HOME") or os.path.join(home, ".config"))
+        if os.path.isdir(os.path.join(folder, "Claude")):
+            found.append(os.path.join(folder, "Claude", CONFIG_NAME))
     return found
 
 
 def _quote(part: str) -> str:
-    return subprocess.list2cmdline([part])
+    return subprocess.list2cmdline([part]) if os.name == "nt" else shlex.quote(part)
 
 
 def snippets(cmd: dict | None = None) -> dict:

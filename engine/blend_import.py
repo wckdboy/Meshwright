@@ -24,6 +24,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
@@ -37,6 +38,8 @@ def blender_path(candidate: str = "") -> str | None:
     """A path that really is an executable, or None."""
     if not candidate:
         return None
+    if candidate.rstrip("/").endswith(".app"):       # a Mac app is a folder; the program is inside
+        candidate = os.path.join(candidate, "Contents", "MacOS", "Blender")
     return shutil.which(candidate) or (candidate if os.path.isfile(candidate) else None)
 
 
@@ -69,7 +72,11 @@ def find_blender() -> str:
             candidates.extend(Path(root).glob("Blender Foundation/Blender */blender.exe"))
     candidates.sort(key=lambda p: tuple(int(n) for n in re.findall(r"\d+", p.parent.name)),
                     reverse=True)
-    candidates.append(Path("/Applications/Blender.app/Contents/MacOS/Blender"))
+    for folder in ("/Applications", os.path.expanduser("~/Applications")):
+        candidates.append(Path(folder, "Blender.app", "Contents", "MacOS", "Blender"))
+    if sys.platform.startswith("linux"):             # the unpacked download from blender.org
+        for folder in (os.path.expanduser("~"), "/opt"):
+            candidates.extend(sorted(Path(folder).glob("blender*/blender"), reverse=True))
     for candidate in candidates:
         if candidate.is_file():
             return str(candidate)

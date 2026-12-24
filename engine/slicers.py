@@ -10,7 +10,8 @@ Finding them: every Windows installer registers its program for Add or remove
 programs, with the program's name and usually its icon, which is the program
 itself. That is read first, because it finds a slicer wherever it was installed.
 The usual Program Files folders are looked in as well, for a portable copy or an
-installer that registered nothing useful.
+installer that registered nothing useful. On a Mac the Applications folders are looked in,
+and on Linux the desktop entries and AppImages (engine/desktop.py).
 
 Nothing here changes a slicer's settings or its files. It starts the program with
 one file to open, the way a double-click in Explorer would.
@@ -28,7 +29,7 @@ import sys
 import time
 from dataclasses import dataclass
 
-from engine import i18n
+from engine import desktop, i18n, places
 
 
 class SlicerError(Exception):
@@ -79,7 +80,7 @@ KNOWN = (
 )
 
 # An uninstaller's icon is not the program. Neither is a setup or update helper.
-_NOT_THE_PROGRAM = re.compile(r"(unins|uninstall|setup|update|crash|helper)", re.I)
+_NOT_THE_PROGRAM = re.compile(r"(unins|uninstall|setup|update|crash|helper|viewer)", re.I)
 UNINSTALL_KEYS = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall"
 # Copies handed to a slicer are kept this long, then cleared away.
 KEEP_DAYS = 14
@@ -163,18 +164,20 @@ def _program_folders() -> list[str]:
     return folders
 
 
-def find(search=None, registry=None) -> list[dict]:
+def find(search=None, registry=None, programs=None) -> list[dict]:
     """
     Every slicer found, filament first: [{id, name, kind, format, exe}].
 
-    `search` (folders) and `registry` (entries as _registry gives them) replace
-    what is looked through, for tests. Two copies of one slicer, such as CHITUBOX
+    `search` (folders), `registry` (entries as _registry gives them) and `programs` (as
+    engine.desktop gives them) replace what is looked through, for tests. Two copies of one slicer, such as CHITUBOX
     and CHITUBOX Basic, are both listed.
     """
     override = os.environ.get("MESHWRIGHT_SLICER_DIRS")
     if search is None and override is not None:
         search = [p for p in override.split(os.pathsep) if p]
         registry = [] if registry is None else registry
+    if programs is None:
+        programs = desktop.programs() if search is None and registry is None else []
     if registry is None:
         try:
             registry = _registry()
@@ -184,16 +187,16 @@ def find(search=None, registry=None) -> list[dict]:
 
     found, seen = [], set()
 
-    def add(slicer, exe, label):
+    def add(slicer, exe, label, command=None):
         exe = os.path.normpath(os.path.abspath(exe))
-        key = os.path.normcase(exe)
+        key = (os.path.normcase(exe), *(command or ())[1:])      # one flatpak command starts them all
         if key in seen:
             return
         seen.add(key)
         same = sum(1 for f in found if f["slicer"] == slicer.id)
         found.append({"id": slicer.id if not same else f"{slicer.id}-{same + 1}", "slicer": slicer.id,
                       "name": (label or slicer.name).replace("_", " "), "kind": slicer.kind, "format": slicer.format,
-                      "exe": exe})
+                      "exe": exe, **({"command": command} if command else {})})
 
     for slicer in KNOWN:
         pattern = re.compile(slicer.pattern, re.I)
@@ -202,6 +205,10 @@ def find(search=None, registry=None) -> list[dict]:
                 exe = _from_entry(slicer, location, icon)
                 if exe:
                     add(slicer, exe, name.strip())
+        for program in programs:
+            name = re.sub(r"[-_\s]+", " ", program["name"])
+            if pattern.search(name) and not _NOT_THE_PROGRAM.search(name):
+                add(slicer, program["exe"], "", program.get("command"))
         for base in folders:
             for pattern_folder in slicer.folders:
                 for folder in sorted(glob.glob(os.path.join(base, pattern_folder))):
@@ -218,9 +225,7 @@ def get(slicer_id: str, **where) -> dict | None:
 
 def handoff_folder() -> str:
     """Where the copies handed to a slicer are written, cleared of old ones."""
-    base = os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")
-    folder = os.path.join(base, "Meshwright", "For slicer")
-    os.makedirs(folder, exist_ok=True)
+    folder = places.own_folder("For slicer")
     cutoff = time.time() - KEEP_DAYS * 86400
     for path in glob.glob(os.path.join(folder, "*")):
         try:
@@ -233,23 +238,18 @@ def handoff_folder() -> str:
 
 def _child_environment() -> dict:
     """Our environment without what belongs to Meshwright's own Python."""
-    env = dict(os.environ)
-    for key in list(env):
-        upper = key.upper()
-        if upper.startswith(("PYTHON", "_MEI", "_PYI", "TCL_", "TK_", "QT_")) or upper == "VIRTUAL_ENV":
-            env.pop(key, None)
-    return env
+    return desktop.outside_environment()
 
 
 def launch(slicer: dict, path: str) -> dict:
     """Start `slicer` with the file at `path`. Returns {started, command}."""
     exe = slicer.get("exe", "")
-    if not os.path.isfile(exe):
+    if not (os.path.isfile(exe) or (exe.endswith(".app") and os.path.isdir(exe))):
         raise SlicerError(i18n.t("engine.slicers.gone", name=slicer["name"] if "name" in slicer else i18n.t("engine.slicers.the_slicer"),
                                  exe=exe))
     if not os.path.isfile(path):
         raise SlicerError(i18n.t("engine.slicers.not_written"))
-    command = [exe, path]
+    command = desktop.open_command(slicer, path)
     if os.environ.get("MESHWRIGHT_SLICER_DRY_RUN") == "1":
         return {"started": False, "dry_run": True, "command": command}
     flags = 0

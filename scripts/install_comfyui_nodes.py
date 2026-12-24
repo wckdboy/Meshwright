@@ -19,10 +19,13 @@ OLD_EXAMPLES = {"mesh_fix_workflow.json": "bcf062b4ce381deb691f27ec355876b5241d6
 
 def meshwright_launch_command(frozen=None, executable=None, root=REPO_ROOT) -> list[str] | None:
     """The command that starts this Meshwright (a model path is added after it): the
-    installed Meshwright.exe, or, run from source, the project's Python with the launcher."""
+    installed Meshwright.exe, or, run from source, the project's Python with the launcher.
+    An AppImage unpacks itself somewhere new each time, so there it is the AppImage."""
     frozen = bool(getattr(sys, "frozen", False)) if frozen is None else frozen
     executable = executable or sys.executable
     if frozen:
+        if os.path.isfile(os.environ.get("APPIMAGE", "")):
+            return [os.environ["APPIMAGE"]]
         return [executable] if os.path.isfile(executable) else None
     launcher = os.path.join(root, "packaging", "launcher.py")
     if not os.path.isfile(launcher):
@@ -63,7 +66,7 @@ def remove_old_examples(dest_folder: str) -> None:
 
 
 def detect_comfyui_installations() -> list[str]:
-    """Finds common ComfyUI install directories on Windows."""
+    """Finds common ComfyUI install directories."""
     candidates = []
 
     # Environment variable
@@ -71,7 +74,7 @@ def detect_comfyui_installations() -> list[str]:
     if env_path and os.path.isdir(env_path):
         candidates.append(os.path.abspath(env_path))
 
-    # Common Windows locations
+    # Common locations
     user_home = os.path.expanduser("~")
     local_appdata = os.environ.get("LOCALAPPDATA", "")
 
@@ -81,12 +84,13 @@ def detect_comfyui_installations() -> list[str]:
         *fixed_drives(),
         os.path.join(user_home, "Desktop"),
         os.path.join(user_home, "Downloads"),
+        os.path.join(user_home, "Documents"),               # where ComfyUI's own app keeps its files
     ]
 
     folder_patterns = [
         "ComfyUI",
         "ComfyUI_windows_portable",
-        "ComfyUI_windows_portable\\ComfyUI",
+        os.path.join("ComfyUI_windows_portable", "ComfyUI"),
         "comfyui",
     ]
 

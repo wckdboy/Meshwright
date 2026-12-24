@@ -1,0 +1,145 @@
+"""
+What each desktop does its own way: which programs are installed, showing a folder, the
+language the person's computer speaks.
+
+    Windows   the registry, Explorer, the display language
+    macOS     the Applications folders, Finder, the preferred languages
+    Linux     the desktop entries (.desktop files) and AppImages, the file manager, LANG
+
+Windows' own ways stay in the modules that use them. This module imports nothing but the
+standard library.
+"""
+import configparser
+import contextlib
+import glob
+import os
+import shlex
+import shutil
+import subprocess
+import sys
+
+# What a desktop entry's Exec line can hold for the files to open; the others (%i, %c, %k and
+# the ones no longer used) are left out (freedesktop.org, Desktop Entry Specification).
+_FILE_CODES = ("%f", "%F", "%u", "%U")
+
+
+def outside_environment() -> dict:
+    """
+    Our environment as another program should get it: without what belongs to Meshwright's
+    own Python and Qt, and with the library path as it was before Meshwright started.
+    """
+    env = dict(os.environ)
+    for key in list(env):
+        upper = key.upper()
+        if (upper.startswith(("PYTHON", "_MEI", "_PYI", "TCL_", "TK_", "QT_", "QTWEBENGINE"))
+                or upper in ("VIRTUAL_ENV", "APPDIR", "APPIMAGE", "ARGV0")):
+            env.pop(key, None)
+    # A frozen program is started with its own libraries first, and keeps what was there under _ORIG.
+    for key in ("LD_LIBRARY_PATH", "DYLD_LIBRARY_PATH"):
+        before = env.pop(f"{key}_ORIG", None)
+        if before:
+            env[key] = before
+        elif getattr(sys, "frozen", False):
+            env.pop(key, None)
+    return env
+
+
+def mac_apps(folders=None) -> list[dict]:
+    """[{name, exe}] of every app in the Applications folders, and one folder down."""
+    if folders is None:
+        folders = ("/Applications", os.path.expanduser("~/Applications"))
+    found = []
+    for folder in folders:
+        for pattern in ("*.app", os.path.join("*", "*.app")):
+            for path in sorted(glob.glob(os.path.join(glob.escape(folder), pattern))):
+                if ".app" + os.sep not in path:                 # not a helper inside another app
+                    found.append({"name": os.path.basename(path)[:-len(".app")], "exe": path})
+    return found
+
+
+def _entry_folders() -> list[str]:
+    home = os.path.expanduser("~")
+    data = [os.environ.get("XDG_DATA_HOME") or os.path.join(home, ".local", "share"),
+            *(os.environ.get("XDG_DATA_DIRS") or "/usr/local/share:/usr/share").split(":"),
+            # Flatpak and Snap add theirs to XDG_DATA_DIRS only in some sessions.
+            os.path.join(home, ".local", "share", "flatpak", "exports", "share"),
+            "/var/lib/flatpak/exports/share", "/var/lib/snapd/desktop"]
+    return list(dict.fromkeys(os.path.join(d, "applications") for d in data if d))
+
+
+def linux_programs(entries=None, images=None) -> list[dict]:
+    """
+    [{name, exe, command}] of every program with a desktop entry, and every AppImage in the
+    usual folders. `command` holds "%f" where the file to open goes.
+    """
+    found = []
+    for folder in _entry_folders() if entries is None else entries:
+        for path in sorted(glob.glob(os.path.join(glob.escape(folder), "**", "*.desktop"), recursive=True)):
+            reader = configparser.RawConfigParser(strict=False, interpolation=None)
+            try:
+                reader.read(path, encoding="utf-8")
+                entry = reader["Desktop Entry"]
+                words = shlex.split(entry.get("exec", ""))
+            except (configparser.Error, KeyError, ValueError, OSError):
+                continue
+            if not words or entry.get("nodisplay", "").strip().lower() == "true":
+                continue
+            exe = shutil.which(words[0])
+            if not exe:
+                continue
+            command = [exe] + ["%f" if w in _FILE_CODES else w for w in words[1:]
+                               if w in _FILE_CODES or not (len(w) == 2 and w[0] == "%")]
+            if "%f" not in command:
+                command.append("%f")
+            found.append({"name": entry.get("name", "").strip(), "exe": exe, "command": command})
+    if images is None:
+        images = [os.path.expanduser(f) for f in ("~/Applications", "~/AppImages", "~/.local/bin", "~/Downloads")] + ["/opt"]
+    for folder in images:
+        for path in sorted(glob.glob(os.path.join(glob.escape(folder), "*.[Aa]pp[Ii]mage"))):
+            if os.access(path, os.X_OK):
+                found.append({"name": os.path.basename(path)[:-len(".AppImage")], "exe": path, "command": [path, "%f"]})
+    return found
+
+
+def programs() -> list[dict]:
+    """The programs installed here, for a Mac and for Linux; Windows has its registry (engine/slicers.py)."""
+    if sys.platform == "darwin":
+        return mac_apps()
+    return linux_programs() if sys.platform != "win32" else []
+
+
+def open_command(program: dict, path: str) -> list[str]:
+    """What starts `program` with the file at `path`."""
+    if program.get("command"):
+        return [path if part == "%f" else part for part in program["command"]]
+    if program["exe"].endswith(".app"):
+        return ["/usr/bin/open", "-a", program["exe"], path]
+    return [program["exe"], path]
+
+
+def show_folder(path: str) -> None:
+    """Show a folder in Explorer, Finder or the file manager. OSError when that cannot be done."""
+    if sys.platform == "win32":
+        os.startfile(path)
+        return
+    opener = "/usr/bin/open" if sys.platform == "darwin" else shutil.which("xdg-open")
+    if not opener:
+        raise FileNotFoundError("xdg-open")
+    subprocess.Popen([opener, path], env=outside_environment(), stdin=subprocess.DEVNULL,
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+
+
+def language() -> str:
+    """The computer's language as it names it ("ru-RU", "de_DE.UTF-8"), or "" when it does not say."""
+    if sys.platform == "darwin":
+        # A program opened from Finder has no LANG, so the setting itself is read.
+        with contextlib.suppress(OSError, subprocess.SubprocessError):
+            said = subprocess.run(["/usr/bin/defaults", "read", "-g", "AppleLanguages"], capture_output=True,
+                                  text=True, timeout=5, check=True).stdout
+            first = next((part.strip(' ",') for part in said.splitlines() if part.strip(' ",()')), "")
+            if first:
+                return first
+    for key in ("LC_ALL", "LC_MESSAGES", "LANG"):
+        if os.environ.get(key):
+            return os.environ[key]
+    return ""
