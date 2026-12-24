@@ -18,13 +18,34 @@ launch it by file path.
 
     python _quadriflow_worker.py <input.npz> <output.npz>
 """
+import os
 import sys
+import threading
+import time
 
 import numpy as np
 from pyQuadriFlow.pyQuadriFlow import pyquadriflow
 
 
+def _leave_with_parent() -> None:
+    """
+    End this helper once the Meshwright that started it is gone, however that ended. Without it a
+    field that never settles would keep a processor core. On Windows the parent sees to it
+    (engine/mesh_retopo.py, _end_with_meshwright).
+    """
+    if os.name == "nt":
+        return
+    parent = os.getppid()
+
+    def watch():
+        while os.getppid() == parent:
+            time.sleep(1.0)
+        os._exit(1)
+    threading.Thread(target=watch, daemon=True).start()
+
+
 def main(in_path: str, out_path: str) -> int:
+    _leave_with_parent()
     data = np.load(in_path)
     vertices = np.asarray(data["vertices"], dtype=float).tolist()
     faces = np.asarray(data["faces"], dtype=int).tolist()

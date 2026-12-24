@@ -140,3 +140,45 @@ def test_is_manifold_recognises_what_quadriflow_needs():
 
     two = trimesh.util.concatenate([closed, closed.copy().apply_translation([50, 0, 0])])
     assert not R._is_manifold(two), "two bodies are not one manifold"
+
+
+@pytest.mark.skipif(R.os.name == "nt", reason="on Windows a job object does this")
+def test_a_helper_that_never_finishes_goes_with_its_window(tmp_path):
+    """Ended from outside, Meshwright can stop nothing itself, and a field that never settles kept a core busy."""
+    import os
+    import signal
+    import subprocess
+    import sys
+    import time
+
+    import psutil
+
+    stand_in = tmp_path / "lib" / "pyQuadriFlow"
+    stand_in.mkdir(parents=True)
+    (stand_in / "__init__.py").write_text("")
+    (stand_in / "pyQuadriFlow.py").write_text(
+        "import os, sys, time\n"
+        "def pyquadriflow(*a):\n"
+        f"    open({str(tmp_path / 'running')!r}, 'w').write(str(os.getpid()))\n"
+        "    time.sleep(120)\n")
+    np.savez(tmp_path / "in.npz", vertices=np.zeros((3, 3)), faces=np.zeros((1, 3), int), params=np.zeros(4, int))
+    window = ("import subprocess, sys, time; "
+              "subprocess.Popen([sys.executable, *sys.argv[1:]]); time.sleep(120)")
+    parent = subprocess.Popen([sys.executable, "-c", window, R._QUADRIFLOW_WORKER, str(tmp_path / "in.npz"),
+                               str(tmp_path / "out.npz")], env=dict(os.environ, PYTHONPATH=str(tmp_path / "lib")))
+    helper = None
+    try:
+        for _ in range(100):
+            if (tmp_path / "running").exists() and (tmp_path / "running").read_text():
+                helper = psutil.Process(int((tmp_path / "running").read_text()))
+                break
+            time.sleep(0.1)
+        assert helper is not None, "the helper never started"
+        parent.send_signal(signal.SIGKILL)
+        parent.wait(10)
+        gone, _ = psutil.wait_procs([helper], timeout=6)
+        assert gone, "still running after its window was ended"
+    finally:
+        parent.kill()
+        if helper is not None and helper.is_running():
+            helper.kill()

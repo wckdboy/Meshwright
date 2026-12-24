@@ -59,3 +59,17 @@ def test_nothing_else_picks_the_folder_itself():
     if own.search((ROOT / "app.py").read_text(encoding="utf-8")):
         found.append("app.py")
     assert found == []
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Windows has mutexes for this")
+def test_a_hold_is_one_at_a_time_and_ends_when_let_go(home):
+    first = places.hold("a window")
+    assert first is not None
+    assert places.hold("a window") is None
+    other = places.hold("another")
+    assert other is not None, "each name is its own"
+    first.close()
+    again = places.hold("a window")
+    assert again is not None
+    again.close()
+    other.close()

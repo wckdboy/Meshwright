@@ -329,7 +329,6 @@ def test_the_hold_is_let_go_on_stop_and_on_a_new_folder(folder, tmp_path):
     assert released[-1] == W._claim_key(str(other))
 
 
-@pytest.mark.skipif(os.name != "nt", reason="a named Windows mutex")
 def test_the_real_hold_is_one_per_folder_and_goes_with_its_window(folder):
     a = W.claim(str(folder))
     try:
@@ -342,7 +341,6 @@ def test_the_real_hold_is_one_per_folder_and_goes_with_its_window(folder):
     again.release()
 
 
-@pytest.mark.skipif(os.name != "nt", reason="a named Windows mutex")
 def test_a_window_that_crashed_holds_nothing(folder):
     import subprocess
     import sys

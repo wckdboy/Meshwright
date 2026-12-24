@@ -38,3 +38,22 @@ def own_folder(*parts: str) -> str:
     folder = os.path.join(base(), "Meshwright", *parts)
     os.makedirs(folder, exist_ok=True)
     return folder
+
+
+def hold(name: str):
+    """
+    The hold on `name`, for one Meshwright process at a time: an open file, or None while
+    another has it. Closing the file lets go, and so does the end of the process, however it
+    ends. Only on a Mac and on Linux (Windows has mutexes); an OSError where it cannot be told.
+    """
+    import fcntl
+    handle = open(os.path.join(own_folder("holds"), name), "a")
+    try:
+        fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        handle.close()
+        return None
+    except OSError:
+        handle.close()
+        raise
+    return handle

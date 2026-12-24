@@ -139,7 +139,8 @@ def _k32():
 
 
 class _Claim:
-    """This process's hold on one folder (a mutex handle; None where there is no such thing)."""
+    """This process's hold on one folder: a mutex handle, or on a Mac and on Linux an open file.
+    None where it could not be told."""
 
     def __init__(self, key: str, handle=None):
         self.key, self._handle = key, handle
@@ -147,8 +148,12 @@ class _Claim:
 
     def release(self) -> None:
         handle, self._handle, self.alive = self._handle, None, False
-        if handle:
+        if not handle:
+            return
+        if os.name == "nt":
             _k32().CloseHandle(handle)
+        else:
+            handle.close()
 
 
 def _claim_key(folder: str) -> str:
@@ -159,13 +164,17 @@ def _claim_key(folder: str) -> str:
 def claim(folder: str):
     """
     A hold on watching `folder` for this window, or None when another Meshwright window
-    holds it. Windows ends the hold when the process ends, however it ends, so a window
-    that crashed never keeps a folder from being watched. Where it cannot be told (not
-    Windows, or Windows refused), the hold is given: watching twice beats not at all.
+    holds it. The system ends the hold when the process ends, however it ends, so a window
+    that crashed never keeps a folder from being watched. Where it cannot be told (the
+    system refused), the hold is given: watching twice beats not at all.
     """
     key = _claim_key(folder)
     if os.name != "nt":
-        return _Claim(key)
+        try:
+            held = places.hold(f"watch-{key}")
+        except OSError:
+            return _Claim(key)
+        return _Claim(key, held) if held else None
     import ctypes
     kernel = _k32()
     ctypes.set_last_error(0)

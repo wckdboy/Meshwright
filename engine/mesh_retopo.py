@@ -132,6 +132,7 @@ def _end_with_meshwright(proc) -> None:
     stop.bat, a crash - a helper whose quad field never converges kept a processor core
     and up to 800 MB until the next restart. A job with "kill on close" is closed by
     Windows itself when the last handle to it goes, which is when Meshwright does.
+    On a Mac and on Linux the helper watches for that itself (_quadriflow_worker.py).
     """
     global _helper_job
     if os.name != "nt":
