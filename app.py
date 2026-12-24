@@ -2174,8 +2174,10 @@ class _WindowPlace:
         places windows itself (Wayland), only the size and maximized come back."""
         try:
             from engine import window_place
+            from PySide6.QtGui import QGuiApplication
             form = self.window.native
-            areas = [s.availableGeometry() for s in form.screen().virtualSiblings()]
+            first = QGuiApplication.primaryScreen()
+            areas = [s.availableGeometry() for s in sorted(QGuiApplication.screens(), key=lambda s: s is not first)]
             saved = window_place.saved(self.key)
             if self.at is not None:
                 size = saved if isinstance(saved, dict) else {}

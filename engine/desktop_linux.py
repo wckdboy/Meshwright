@@ -20,9 +20,10 @@ APP_ID = "meshwright"
 # Formats with a type of their own; the rest are opened from Meshwright itself.
 _TYPES = ("model/stl", "model/obj", "model/gltf-binary", "model/gltf+json", "model/3mf",
           "application/vnd.ms-package.3dmanufacturing-3dmodel+xml", "model/vnd.collada+xml")
-# What Qt's web view needs from the system. A desktop has nearly all of it; a small one may not.
-APT = "sudo apt install libxcb-cursor0 libxkbcommon-x11-0 libxcb-icccm4 libxcb-keysyms1 libegl1 libgl1 libnss3 libasound2t64"
-DNF = "sudo dnf install xcb-util-cursor xcb-util-wm xcb-util-keysyms libxkbcommon-x11 mesa-libEGL nss alsa-lib"
+# What Qt's web view needs from the system and a fresh Ubuntu 24.04 desktop does not have (its
+# package list against what ldd names, July 2026); the last two only on ARM.
+APT = "sudo apt install libxcb-cursor0 libsnappy1v5 libminizip1t64"
+DNF = "sudo dnf install xcb-util-cursor snappy minizip"
 
 
 def trouble() -> str | None:
@@ -54,11 +55,35 @@ def trouble() -> str | None:
     return why
 
 
+_kept = {}                      # Qt's application must outlive the function that made it
+_IN_SOFTWARE = ("llvmpipe", "softpipe", "swrast", "swiftshader")
+_SOFTWARE_FLAGS = "--ignore-gpu-blocklist --disable-gpu-compositing"
+
+
 def set_up() -> None:
-    """Before webview.start(): the name the desktop knows the window by, so it gets the right icon."""
-    from PySide6 import QtCore, QtGui
+    """Before webview.start(): the name the desktop knows the window by, so it gets the right icon, and 3D."""
+    from PySide6 import QtCore, QtGui, QtWebEngineWidgets, QtWidgets  # noqa: F401 - the web view before the application
     QtCore.QCoreApplication.setApplicationName("Meshwright")
     QtGui.QGuiApplication.setDesktopFileName(APP_ID)
+    _kept["app"] = QtWidgets.QApplication.instance() or QtWidgets.QApplication(["Meshwright"])
+    # Without a graphics card (a virtual machine, a remote desktop) the web view refuses to
+    # draw 3D at all, and the window has no model in it. Told to, it draws it in software, but
+    # shows it only when the page itself is put together that way too.
+    if "QTWEBENGINE_CHROMIUM_FLAGS" not in os.environ and any(n in renderer().lower() for n in _IN_SOFTWARE):
+        os.environ["QTWEBENGINE_CHROMIUM_FLAGS"] = _SOFTWARE_FLAGS
+
+
+def renderer() -> str:
+    """What draws OpenGL here ("llvmpipe (LLVM 20...)", "Mesa Intel(R) UHD..."), or "" when that cannot be told."""
+    from PySide6 import QtGui
+    surface, context = QtGui.QOffscreenSurface(), QtGui.QOpenGLContext()
+    surface.create()
+    if not context.create() or not context.makeCurrent(surface):
+        return ""
+    try:
+        return str(context.functions().glGetString(0x1F01) or "")              # GL_RENDERER
+    finally:
+        context.doneCurrent()
 
 
 # ------------------------------------------------------------------ the applications menu

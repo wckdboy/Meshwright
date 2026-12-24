@@ -50,6 +50,11 @@ if [ $CHECK = yes ]; then
     [ -x "$PY" ] || stop "Meshwright is not installed in this folder yet. Run ./install.sh"
     exec "$PY" scripts/check_install.py
 fi
+if [ "$SYSTEM" = Linux-aarch64 ] && ! command -v c++ >/dev/null; then
+    stop "On Linux on ARM two of Meshwright's packages are compiled here, which needs a C++ compiler." \
+        "Get one with this command, then run ./install.sh again:" "" \
+        "    sudo apt install g++        (Fedora: sudo dnf install gcc-c++)"
+fi
 [ -w "$ROOT" ] || stop "This folder cannot be written to: $ROOT" "Move it into your home folder and run ./install.sh there."
 
 # -------------------------------------------------------------- uv, which fetches the rest
@@ -80,8 +85,7 @@ fi
 say "[3/5] Installing Meshwright's packages (up to 1.5 GB on Linux, half that on a Mac)"
 "$UV" pip install --python "$PY" --quiet -r requirements.txt || stop \
     "The required packages could not be installed. The lines above say why." \
-    "A download that broke off is the usual reason: run ./install.sh again and it goes on from there." \
-    "On Linux on ARM one package is compiled here and needs a C++ compiler: sudo apt install g++"
+    "A download that broke off is the usual reason: run ./install.sh again and it goes on from there."
 
 say "[4/5] Installing the mesh engines, one at a time"
 LEFT_OUT=
