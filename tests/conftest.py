@@ -24,6 +24,8 @@ os.environ["LOCALAPPDATA"] = _SANDBOX
 # Every test reads Meshwright in English, whatever language this computer's Windows uses
 # (engine/i18n.py reads this at import; helper processes inherit it).
 os.environ["MESHWRIGHT_LANG"] = "en"
+# ...and as it is written for Windows, whichever system runs the tests (engine/i18n.py).
+os.environ["MESHWRIGHT_WORDS"] = "win32"
 
 
 def pytest_sessionfinish(session, exitstatus):

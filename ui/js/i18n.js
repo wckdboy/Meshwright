@@ -27,6 +27,10 @@
    page is left exactly as written. data-i18n goes on an element holding only text:
    its content is replaced whole.
 
+   The texts are written for Windows. On a Mac and on Linux locales/systems.json says which
+   words change, and a Mac's keys are written its way, as engine/i18n.py does; keys('Ctrl+O')
+   is that for a key written in a script.
+
    window.meshwrightI18n is the whole of it; window.t is t, for short. In Node
    (tests/*.cjs) module.exports has the same, with English loaded. */
 /* global module, require */
@@ -36,6 +40,24 @@
     const own = (o, k) => o != null && Object.prototype.hasOwnProperty.call(o, k);
     const state = { language: EN, catalogue: {}, fallback: {}, choices: null };
     const rules = new Map(), formats = new Map();
+
+    const systemOf = (platform) => (/^Mac/.test(platform || '') ? 'darwin' : /^Linux/.test(platform || '') ? 'linux' : 'win32');
+    const SYSTEM = systemOf(typeof window !== 'undefined' && typeof navigator !== 'undefined' ? navigator.platform : '');
+
+    /* The control key stays for what a Mac keeps the command key for itself. */
+    const MAC_KEYS = [[/Ctrl\+Shift\+(?!Tab)/g, '⇧⌘'], [/Ctrl\+Shift\+/g, '⌃⇧'], [/Ctrl\+(?=Tab|`)/g, '⌃'],
+        [/Ctrl\+/g, '⌘'], [/\bAlt ?\+ ?/g, '⌥ ']];
+    const keys = (text, system = SYSTEM) => (system === 'darwin'
+        ? MAC_KEYS.reduce((said, [key, mac]) => said.replace(key, mac), text) : text);
+
+    /* A catalogue as this system calls things (engine/i18n.py, _for_this_system). */
+    function forSystem(catalogue, rules, system = SYSTEM) {
+        if (system === 'win32') return catalogue;
+        const said = (text) => keys((rules || []).reduce((now, [old, next]) => now.split(old).join(next), text), system);
+        const each = (entry) => (typeof entry === 'string' ? said(entry)
+            : Object.fromEntries(Object.entries(entry).map(([form, text]) => [form, said(text)])));
+        return Object.fromEntries(Object.entries(catalogue).map(([key, entry]) => [key, each(entry)]));
+    }
 
     /* "one", "few", "many" or "other": CLDR's answer, through Intl.PluralRules. */
     function pluralForm(language, n) {
@@ -100,11 +122,12 @@
         formats.clear();
     }
 
-    /* Swap the text of every tagged element under `root` for the language in use. */
+    /* Swap the text of every tagged element under `root` for the language in use. English is
+       in the page as written for Windows: `written` changes it for another system. */
     const STATIC = [['data-i18n', null], ['data-i18n-title', 'title'],
         ['data-i18n-placeholder', 'placeholder'], ['data-i18n-aria-label', 'aria-label']];
-    function applyStatic(root) {
-        if (state.language === EN || !root || typeof root.querySelectorAll !== 'function') return 0;
+    function applyStatic(root, written = false) {
+        if ((state.language === EN && !written) || !root || typeof root.querySelectorAll !== 'function') return 0;
         let changed = 0;
         for (const [attr, target] of STATIC) {
             const found = [...root.querySelectorAll(`[${attr}]`)];
@@ -146,17 +169,23 @@
         } catch { /* storage full or off: the next start waits for the engine, as before */ }
     }
 
-    const api = { t, number, mm, percent, pluralForm, language, has, choices, setCatalogue, applyStatic, remember, ready: null };
+    const api = { t, number, mm, percent, pluralForm, language, has, choices, setCatalogue, applyStatic, remember, ready: null,
+        keys, forSystem, systemOf };
 
     /* English, from the page's own folder, before anything else runs: the scripts after
        this one can say things at once, long before pywebview is ready. A small file from
        the local server, read in a moment; without it (the page opened some other way)
        English comes with the engine's answer, and until then t() gives the ids. */
     function readEnglish() {
+        const english = readNow('locales/en.json');
+        if (!english || SYSTEM === 'win32') return english;
+        return forSystem(english, (readNow('locales/systems.json') || {})[EN]);
+    }
+    function readNow(url) {
         if (typeof XMLHttpRequest === 'undefined') return null;
         try {
             const xhr = new XMLHttpRequest();
-            xhr.open('GET', 'locales/en.json', false);
+            xhr.open('GET', url, false);
             xhr.send(null);
             if ((xhr.status === 200 || xhr.status === 0) && xhr.responseText) return JSON.parse(xhr.responseText);
         } catch { /* not served: the engine's answer brings it */ }
@@ -165,7 +194,10 @@
 
     if (typeof window !== 'undefined') {
         const base = readEnglish();
-        if (base) setCatalogue(EN, base);
+        if (base) {
+            setCatalogue(EN, base);
+            if (SYSTEM !== 'win32' && typeof document !== 'undefined') applyStatic(document, true);
+        }
         const before = typeof localStorage !== 'undefined' ? kept() : null;
         if (before && before.language !== EN) {
             setCatalogue(before.language, before.catalogue, base || {});

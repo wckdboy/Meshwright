@@ -12,6 +12,10 @@ passed through number() first. A message that depends on a count is an object of
 plural forms, chosen by the `count` keyword: English has one and other, Russian
 one, few, many and other (1 модель, 2 модели, 5 моделей, 1,5 модели).
 
+The texts are written for Windows. On a Mac and on Linux, ui/locales/systems.json says
+which words to change ("Same as Windows" is "Same as this computer"), and on a Mac the
+keys are written its way (Ctrl+O is ⌘O). Both are done as a catalogue is read.
+
 What is missing falls back: the language's own catalogue, then English, then the id
 itself, so a gap shows as a readable id rather than as nothing.
 
@@ -24,12 +28,15 @@ inherit MESHWRIGHT_LANG, which set_language() keeps up to date.
 import json
 import os
 import re
+import sys
 import threading
 
 DEFAULT = "en"
 # Each language under its own name: that is how a person looks for theirs.
 LANGUAGES = {"en": "English", "ru": "Русский"}
 ENV = "MESHWRIGHT_LANG"
+# Speak as on this system ("win32", "darwin", "linux") whatever this one is: for the tests.
+WORDS_ENV = "MESHWRIGHT_WORDS"
 SETTING = "language"
 
 _lock = threading.Lock()
@@ -80,7 +87,37 @@ def _read(lang: str) -> dict:
             found = json.load(handle)
     except (OSError, ValueError):
         return {}               # no words of its own: English, then the ids, still say something
-    return found if isinstance(found, dict) else {}
+    return _for_this_system(found, lang) if isinstance(found, dict) else {}
+
+
+# The control key stays for what a Mac keeps the command key for itself (Cmd+Tab, Cmd+`).
+_MAC_KEYS = ((re.compile(r"Ctrl\+Shift\+(?!Tab)"), "⇧⌘"), (re.compile(r"Ctrl\+Shift\+"), "⌃⇧"),
+             (re.compile(r"Ctrl\+(?=Tab|`)"), "⌃"), (re.compile(r"Ctrl\+"), "⌘"),
+             (re.compile(r"\bAlt ?\+ ?"), "⌥ "))
+
+
+def _for_this_system(found: dict, lang: str) -> dict:
+    """The texts as this system calls things: see the top of this file."""
+    from engine.runtime import resource_path
+    system = os.environ.get(WORDS_ENV) or sys.platform
+    if system == "win32":
+        return found
+    try:
+        with open(resource_path("ui", "locales", "systems.json"), encoding="utf-8") as handle:
+            rules = json.load(handle).get(lang, [])
+    except (OSError, ValueError):
+        rules = []
+
+    def said(text):
+        for old, new in rules:
+            text = text.replace(old, new)
+        if system == "darwin":
+            for keys, new in _MAC_KEYS:
+                text = keys.sub(new, text)
+        return text
+
+    return {key: {form: said(text) for form, text in entry.items()} if isinstance(entry, dict)
+            else said(entry) if isinstance(entry, str) else entry for key, entry in found.items()}
 
 
 def plural_form(lang, n) -> str:
@@ -157,9 +194,10 @@ def percent(x, digits: int = 0) -> str:
 # ---------------------------------------------------------------- choosing the language
 
 def system_language() -> str:
-    """The Windows display language, when it is one Meshwright speaks; else English."""
+    """The computer's own language (Windows' display language), when it is one Meshwright speaks; else English."""
     if os.name != "nt":
-        return DEFAULT
+        from engine import desktop
+        return known(desktop.language()) or DEFAULT
     try:
         import ctypes
         langid = int(ctypes.windll.kernel32.GetUserDefaultUILanguage())

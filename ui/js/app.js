@@ -1059,7 +1059,7 @@ document.addEventListener('DOMContentLoaded', () => {
     function showHelp() {
         openModal(window.t('app.help.title'),
             `<button type="button" class="btn" id="btnGuide">${window.t('app.help.guide')}</button>
-             <p class="kn-keys">${window.t('app.help.keys')}</p><div class="keys">${shortcuts().map(([k, d]) => `<kbd>${k}</kbd><span>${d}</span>`).join('')}</div>`,
+             <p class="kn-keys">${window.t('app.help.keys')}</p><div class="keys">${shortcuts().map(([k, d]) => `<kbd>${window.meshwrightI18n.keys(k)}</kbd><span>${d}</span>`).join('')}</div>`,
             [{ label: window.t('common.close'), primary: true }]);
         $('btnGuide').addEventListener('click', () => { closeModal(); window.meshwrightKnowledge.open({ from: $('btnHelp') }); });
     }
