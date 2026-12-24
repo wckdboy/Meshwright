@@ -10,13 +10,14 @@
 # entire installation.
 #
 # Installing them by hand:
-#     .venv\Scripts\python -m pip install -r requirements-optional.txt
+#     .venv\Scripts\python -m pip install -r requirements-optional.txt        (Windows)
+#     .tools/uv pip install --python .venv/bin/python -r requirements-optional.txt    (macOS, Linux)
 
 pymeshlab>=2023.12         # non-manifold repair, decimation, isotropic remesh   (GPL-3)
 pymeshfix>=0.17            # hole filling, self-intersection repair              (GPL-3)
 manifold3d>=2.3,<5         # guaranteed-manifold solid reconstruction; 4.0 renamed parts of it
 fast-simplification>=0.1.7 # fast quadric decimation
-pyQuadriFlow>=0.0.4        # smart quad retopology (QuadriFlow)
+pyQuadriFlow>=0.0.4; sys_platform == "win32" or (sys_platform == "linux" and platform_machine == "x86_64")   # smart quad retopology (QuadriFlow); elsewhere scripts/build_quadriflow.py
 scikit-image>=0.22,<0.27   # marching cubes for the voxel remesh fallback
 ufbx>=0.0.5                # FBX fallback loader (source-only on the newest Pythons)
 mcp>=2.0,<3                # MCP server (mcp_server.py) for AI assistants; 1.x lacks MCPServer
