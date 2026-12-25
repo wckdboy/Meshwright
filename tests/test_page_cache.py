@@ -20,11 +20,15 @@ cleared = []
 
 @pytest.fixture(autouse=True)
 def webkit(monkeypatch):
-    """On a Mac the copies are WebKit's to drop: asked here, not done to the tester's own."""
+    """On a Mac and on Linux the copies are elsewhere: asked for here, not dropped from the tester's own."""
     cleared.clear()
     if sys.platform == "darwin":
-        from engine import desktop_mac
-        monkeypatch.setattr(desktop_mac, "forget_pages", lambda: cleared.append(True) or True)
+        from engine import desktop_mac as desktop_here
+    elif sys.platform != "win32":
+        from engine import desktop_linux as desktop_here
+    else:
+        return
+    monkeypatch.setattr(desktop_here, "forget_pages", lambda: cleared.append(True) or True)
 
 
 def _profile(tmp_path):
@@ -89,9 +93,9 @@ def test_a_missing_profile_is_not_an_error(tmp_path):
     assert app._forget_stale_page_cache(str(tmp_path / "nothing-yet"), str(ui)) is True
 
 
-@pytest.mark.skipif(sys.platform != "darwin", reason="WebKit keeps the page's copies only on a Mac")
-def test_on_a_mac_webkit_is_asked_to_drop_its_copies_once(tmp_path):
-    """They are not in the app's own folder: a window from before an update kept the old page."""
+@pytest.mark.skipif(sys.platform == "win32", reason="on Windows they are in the profile's folder")
+def test_the_copies_kept_outside_the_profile_are_dropped_once(tmp_path):
+    """WebKit's and Qt's are not in the app's own folder: a window from before an update kept the old page."""
     ui = _ui(tmp_path)
     storage = tmp_path / "webview"
     storage.mkdir()
@@ -99,7 +103,9 @@ def test_on_a_mac_webkit_is_asked_to_drop_its_copies_once(tmp_path):
     assert app._forget_stale_page_cache(str(storage), str(ui)) is False and cleared == [True]
 
 
-def test_every_page_file_says_it_must_be_asked_for_again(tmp_path, monkeypatch):
+def test_no_page_file_is_kept_by_the_web_view(tmp_path, monkeypatch):
+    """Kept and asked about is not enough: the server says "not changed" to a file older than the copy,
+    which is what putting an earlier version back, or a second copy of Meshwright, looks like."""
     from webview import http as pages
 
     monkeypatch.setattr(pages.bottle, "static_file", pages.bottle.static_file)     # put back afterwards
@@ -107,4 +113,4 @@ def test_every_page_file_says_it_must_be_asked_for_again(tmp_path, monkeypatch):
     assert "Cache-Control" not in pages.bottle.static_file("app.js", root=str(tmp_path)).headers
     desktop.serve_pages_afresh()
     desktop.serve_pages_afresh()                                                    # twice is once
-    assert pages.bottle.static_file("app.js", root=str(tmp_path)).headers["Cache-Control"] == "no-cache"
+    assert pages.bottle.static_file("app.js", root=str(tmp_path)).headers["Cache-Control"] == "no-store"

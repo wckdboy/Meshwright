@@ -164,9 +164,9 @@ def serve_without_asking_names() -> None:
 
 def serve_pages_afresh() -> None:
     """
-    On a Mac and on Linux: have the web view ask whether a file of the page changed.
+    On a Mac and on Linux: have the web view keep no copy of the page's files.
 
-    pywebview means to send this with every file, but its headers are lost on the way. Told
+    pywebview means to say so with every file, but its headers are lost on the way. Told
     nothing, a web view goes on using a copy it kept, and after an update the window is a mix of
     the old page and the new. (On Windows the copies are cleared instead: app.py.)
     """
@@ -178,7 +178,7 @@ def serve_pages_afresh() -> None:
 
     def static_file(*args, **kwargs):
         answer = plain(*args, **kwargs)
-        answer.set_header("Cache-Control", "no-cache")
+        answer.set_header("Cache-Control", "no-store")
         return answer
     static_file.afresh = True
     pages.bottle.static_file = static_file

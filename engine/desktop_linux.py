@@ -86,6 +86,20 @@ def renderer() -> str:
         context.doneCurrent()
 
 
+def forget_pages() -> bool:
+    """
+    Drop the copies Qt kept of the page's files. It keeps them in ~/.cache under the program's
+    name, not in the folder the app chose; what the panels remember is not there.
+    """
+    told = os.environ.get("XDG_CACHE_HOME", "")
+    cache = told if os.path.isabs(told) else os.path.expanduser("~/.cache")
+    complete = True
+    for kept in glob.glob(os.path.join(glob.escape(cache), "Meshwright", "QtWebEngine", "*", "Cache")):
+        shutil.rmtree(kept, ignore_errors=True)
+        complete = complete and not os.path.exists(kept)
+    return complete
+
+
 # ------------------------------------------------------------------ the applications menu
 def _quoted(part: str) -> str:
     """One word of an Exec line (freedesktop.org, Desktop Entry Specification)."""

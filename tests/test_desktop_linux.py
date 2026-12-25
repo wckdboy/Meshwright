@@ -84,3 +84,16 @@ def test_a_message_box_gets_the_text_as_it_is(monkeypatch, capsys, message_boxes
     assert desktop.message("Meshwright", text) is False
     assert len(asked) == before
     assert capsys.readouterr().out.count(text) == 3, "a terminal always gets it too"
+
+
+def test_the_old_page_is_dropped_from_qts_cache_and_nothing_else(tmp_path, monkeypatch):
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path))
+    ours = tmp_path / "Meshwright" / "QtWebEngine" / "pywebview" / "Cache" / "Cache_Data"
+    other = tmp_path / "another-program" / "QtWebEngine" / "Default" / "Cache"
+    for folder in (ours, other, tmp_path / "Meshwright" / "qtshadercache"):
+        folder.mkdir(parents=True)
+        (folder / "smooth.js").write_text("old")
+    assert desktop_linux.forget_pages() is True
+    assert not ours.exists()
+    assert (other / "smooth.js").exists() and (tmp_path / "Meshwright" / "qtshadercache" / "smooth.js").exists()
+    assert desktop_linux.forget_pages() is True                     # nothing there is not a failure
