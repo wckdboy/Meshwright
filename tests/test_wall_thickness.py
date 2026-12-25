@@ -228,7 +228,8 @@ def test_measuring_two_hundred_thousand_faces_takes_seconds():
     assert len(ball.faces) >= 200_000
     started = time.perf_counter()
     report = W.measure(ball, LIMIT)
-    assert time.perf_counter() - started < 5.0
+    # Without Embree (Linux on ARM) engine/rays.py casts the rays, which takes longer.
+    assert time.perf_counter() - started < (5.0 if trimesh.ray.has_embree else 20.0)
     assert report["thinnest_mm"] > 19.9
 
 
