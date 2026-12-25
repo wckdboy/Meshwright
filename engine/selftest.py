@@ -313,12 +313,14 @@ def run(out_path=None) -> int:
 
     def window_stack():
         if sys.platform == "darwin":
-            from engine import desktop_mac
             from webview.platforms import cocoa
+
+            from engine import desktop_mac
             assert desktop_mac.menu_bar(None).numberOfItems() == 7
             return f"renderer {cocoa.renderer}, page served in {page_served():.2f} s"
         if os.name != "nt":
             from PySide6 import QtWebEngineCore
+
             from engine import desktop_linux
             trouble = desktop_linux.trouble()
             # A build machine has no desktop to open a window on; the libraries must still be there.

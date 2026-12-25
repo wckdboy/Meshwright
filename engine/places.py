@@ -47,7 +47,7 @@ def hold(name: str):
     ends. Only on a Mac and on Linux (Windows has mutexes); an OSError where it cannot be told.
     """
     import fcntl
-    handle = open(os.path.join(own_folder("holds"), name), "a")
+    handle = open(os.path.join(own_folder("holds"), name), "a")  # noqa: SIM115 - open for as long as it is held
     try:
         fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except BlockingIOError:

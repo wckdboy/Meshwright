@@ -2181,8 +2181,9 @@ class _WindowPlace:
         """The same with Qt, which pywebview draws the window with there. Where the desktop
         places windows itself (Wayland), only the size and maximized come back."""
         try:
-            from engine import window_place
             from PySide6.QtGui import QGuiApplication
+
+            from engine import window_place
             form = self.window.native
             first = QGuiApplication.primaryScreen()
             areas = [s.availableGeometry() for s in sorted(QGuiApplication.screens(), key=lambda s: s is not first)]

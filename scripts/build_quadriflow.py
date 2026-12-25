@@ -177,7 +177,7 @@ def pack(package: bytes, library: str, licences: str, out: str) -> str:
                         f"Root-Is-Purelib: false\nTag: {tag}\n").encode()
             elif item.endswith("clib/load_library.py"):
                 data = LOADER.format(library=name).encode()
-            files[item.replace(old, new) if item.lower().startswith(old) else item] = data
+            files[new + item[len(old):] if item.lower().startswith(old) else item] = data
     info = next(i for i in files if i.endswith("/METADATA")).rsplit("/", 1)[0]
     with open(library, "rb") as handle:
         files[f"pyQuadriFlow/clib/{name}"] = handle.read()

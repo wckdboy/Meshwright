@@ -81,9 +81,9 @@ class _Menu(AppKit.NSObject):
     """The target of the menu items that are keys for the page."""
 
     def initWithWindow_(self, window):
-        self = objc.super(_Menu, self).init()
-        self.window = window
-        return self
+        made = objc.super(_Menu, self).init()
+        made.window = window
+        return made
 
     def press_(self, item):
         script = press(str(item.representedObject()))
