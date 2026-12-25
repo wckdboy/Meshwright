@@ -131,7 +131,7 @@ folder and press **Watch**; every new model saved there while Meshwright is open
   from the other one.
 
 How the node reaches Meshwright: the window listens on this computer only, with a password that is
-new each time Meshwright starts and that only your Windows account can read
+new each time Meshwright starts and that only your own account on this computer can read
 (`%LOCALAPPDATA%\Meshwright\inbox.json`). Web pages cannot use it, and it opens model files on this
 computer's own drives, nothing else. To turn it off, untick **Let ComfyUI and AI assistants send models
 to this window** in Watch a folder.

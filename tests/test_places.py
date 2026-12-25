@@ -52,6 +52,24 @@ def test_work_kept_in_the_old_place_is_still_found(home, monkeypatch):
     assert places.base() == str(home)
 
 
+@pytest.mark.skipif(os.name == "nt", reason="there %LOCALAPPDATA% is private already")
+@pytest.mark.parametrize("system", ["darwin", "linux"])
+def test_no_other_account_can_look_in(home, monkeypatch, system):
+    """It holds the password of the inbox and copies of the person's models; many homes are open to read."""
+    monkeypatch.setattr(sys, "platform", system)
+    before = os.umask(0o002)
+    try:
+        sessions = places.own_folder("sessions")
+        own = os.path.dirname(sessions)
+        assert os.stat(own).st_mode & 0o777 == 0o700
+        os.chmod(own, 0o775)                                # made by an older version
+        places.own_folder()
+        assert os.stat(own).st_mode & 0o777 == 0o700
+        assert os.stat(places.base()).st_mode & 0o777 != 0o700, "the folder other programs share is left alone"
+    finally:
+        os.umask(before)
+
+
 def test_nothing_else_picks_the_folder_itself():
     own = re.compile(r"""environ(\.get\(|\[)["']LOCALAPPDATA["'](\)|\]) or""")
     found = [str(p.relative_to(ROOT)) for folder in ("engine", "packaging", "scripts") for p in (ROOT / folder).rglob("*.py")

@@ -11,6 +11,7 @@ can be sent somewhere else with it.
 
 This module imports nothing but the standard library.
 """
+import contextlib
 import os
 import sys
 
@@ -34,9 +35,15 @@ def base() -> str:
 
 
 def own_folder(*parts: str) -> str:
-    """A folder of Meshwright's own, made if it is not there yet."""
-    folder = os.path.join(base(), "Meshwright", *parts)
+    """A folder of Meshwright's own, made if it is not there yet, that no other account can look in."""
+    own = os.path.join(base(), "Meshwright")
+    folder = os.path.join(own, *parts)
     os.makedirs(folder, exist_ok=True)
+    # %LOCALAPPDATA% is private by itself. Elsewhere a home folder is often open to read, and this
+    # one holds the password of the inbox (engine/inbox.py) and copies of the person's models.
+    if os.name != "nt" and os.stat(own).st_mode & 0o077:
+        with contextlib.suppress(OSError):                  # a disk without permissions: nothing to set
+            os.chmod(own, 0o700)
     return folder
 
 
