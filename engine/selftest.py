@@ -410,7 +410,7 @@ def run(out_path=None) -> int:
         ("hole filling (MeshFix)", meshfix, "pymeshfix"),
         ("export STL / OBJ / GLB", export, None),
         ("file browser: read and draw a model without loading it", quick_look, "cv2"),
-        ("printer check: measure a known blade against two machines", printability, "embreex"),
+        ("printer check: measure a known blade against two machines", printability, None),
         ("seal a two-triangle soup, end to end", voxel_repair, "skimage"),
         ("part labels: the bundled font (fontTools)", labels, "manifold3d"),
         ("stand for printing: overhangs and the best way up", stand, None),
