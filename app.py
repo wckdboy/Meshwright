@@ -2531,6 +2531,9 @@ def _forget_stale_page_cache(storage: str, ui_dir: str) -> bool:
         if os.path.isdir(path):
             shutil.rmtree(path, ignore_errors=True)
             complete = complete and not os.path.exists(path)
+    if sys.platform == "darwin":
+        from engine import desktop_mac
+        complete = desktop_mac.forget_pages() and complete
     # Another Meshwright window holding the cache open keeps some files; try again next start.
     if complete:
         try:
@@ -2589,6 +2592,7 @@ def main(open_paths=()):
     drawn_by = {}
     if sys.platform != "win32":
         desktop.serve_without_asking_names()
+        desktop.serve_pages_afresh()
     if sys.platform.startswith("linux"):
         from engine import desktop_linux
         trouble = desktop_linux.trouble()

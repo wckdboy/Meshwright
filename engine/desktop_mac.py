@@ -172,3 +172,26 @@ def set_up(window, icon: str, on_open) -> None:
 
     objc.classAddMethods(BrowserView.AppDelegate, [objc.selector(
         application_openURLs_, selector=b"application:openURLs:", signature=b"v@:@@")])
+
+
+def forget_pages(seconds: float = 3.0) -> bool:
+    """
+    Drop the copies WebKit kept of this program's page. It keeps them in ~/Library/Caches, not
+    in the folder the app chose, and by address: those of other addresses are left alone, and so
+    is what the panels remember. Called before the window is there. True when it was done in time.
+    """
+    import WebKit
+
+    store = WebKit.WKWebsiteDataStore.defaultDataStore()
+    kinds = Foundation.NSSet.setWithArray_([WebKit.WKWebsiteDataTypeDiskCache, WebKit.WKWebsiteDataTypeMemoryCache])
+    done = threading.Event()
+
+    def found(records):
+        ours = [r for r in records if r.displayName() in ("127.0.0.1", "localhost")]
+        store.removeDataOfTypes_forDataRecords_completionHandler_(kinds, ours, done.set)
+    store.fetchDataRecordsOfTypes_completionHandler_(kinds, found)
+    until = Foundation.NSDate.dateWithTimeIntervalSinceNow_(seconds)
+    while not done.is_set() and until.timeIntervalSinceNow() > 0:       # WebKit answers on this very thread
+        Foundation.NSRunLoop.currentRunLoop().runMode_beforeDate_(
+            Foundation.NSDefaultRunLoopMode, Foundation.NSDate.dateWithTimeIntervalSinceNow_(0.05))
+    return done.is_set()
