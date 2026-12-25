@@ -23,6 +23,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from engine import desktop, fetch, filament_fit, knowledge, places
 from engine import i18n as _i18n
+from engine import memory as _memory
 from engine import preview as PV
 from engine.preview_server import LOOPBACK_ORIGIN, PreviewServer
 from engine.runtime import resource_path
@@ -193,10 +194,13 @@ def _guarded(fn):
         except Exception as e:
             log(f"{fn.__name__} failed: {e}", "error")
             traceback.print_exc()
+            if _memory.ran_out(e):
+                return {"success": False, "error": _i18n.t("engine.app.no_memory")}
             return {"success": False, "error": _i18n.t("engine.app.went_wrong", kind=type(e).__name__, why=e)}
         finally:
             if outer:
                 _call.bound, _call.tab_id = False, None
+                _memory.let_go()                    # what the call was done with, once it adds up
     wrapper.__name__ = fn.__name__
     return wrapper
 
@@ -2552,6 +2556,12 @@ def _forget_stale_page_cache(storage: str, ui_dir: str) -> bool:
 PAGE_PORTS = range(42001, 42011)
 
 
+def _page_url(ui_dir: str) -> str:
+    """The window's page, told its language in its address: its scripts write their text long
+    before they can ask the engine, and the first start has no words kept from the last one."""
+    return os.path.join(ui_dir, "index.html") + "?lang=" + _i18n.language()
+
+
 def _page_port(ports=PAGE_PORTS) -> int | None:
     """
     The first port in `ports` nothing is listening on (None: let pywebview choose).
@@ -2615,7 +2625,7 @@ def main(open_paths=()):
 
     window = webview.create_window(
         title='Meshwright™ Studio — Geekatplay Studio',
-        url=os.path.join(ui_dir, 'index.html'),
+        url=_page_url(ui_dir),
         js_api=api,
         width=1380,
         height=860,

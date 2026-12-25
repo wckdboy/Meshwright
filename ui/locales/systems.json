@@ -10,6 +10,7 @@
         ["npack it in Windows (right-click, Extract All)", "npack it yourself"],
         ["npack it in Windows", "npack it yourself"],
         ["too long for Windows to unpack", "too long to unpack"],
+        ["too long for Windows", "too long"],
         ["a character Windows does not allow", "a character that is not allowed"],
         ["Open it in Explorer: ", "Open the folder: "],
         ["Windows dialog…", "System dialog…"],
@@ -52,6 +53,7 @@
         [": Windows не разрешила", ": система не разрешила"],
         ["Windows не", "Система не"],
         ["Windows этого не", "Система этого не"],
+        ["слишком длинные для Windows", "слишком длинные"],
         ["Windows сообщила", "Система сообщила"],
         ["install.bat", "install.sh"]
     ]

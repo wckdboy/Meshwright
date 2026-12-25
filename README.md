@@ -9,7 +9,7 @@
 **Mesh analysis, repair, texturing and STL preparation for 3D printing**
 by [Geekatplay Studio](https://www.geekatplay.com) · Vladimir Chopine
 
-[![Version](https://img.shields.io/badge/version-2.31.0-6ea8fe.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.32.1-6ea8fe.svg)](CHANGELOG.md)
 [![License](https://img.shields.io/badge/license-MIT-d9a441.svg)](LICENSE)
 [![Python](https://img.shields.io/badge/python-3.10%2B-3776ab.svg)](https://python.org)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-6ea8fe.svg)](#quick-start)
@@ -416,6 +416,8 @@ Choose the printer this model is going to, and Meshwright measures whether the d
 
 The limit is a different number on the two kinds of machine. A resin printer is bounded by its screen — an Elegoo Mars 4 Ultra is 153.4 mm across 8520 pixels, so one pixel is 18 µm and about two of them is the finest thing it can cure. A filament printer is bounded by its nozzle, which cannot lay a line narrower than itself. **The same model can be perfect on one and hopeless on the other**, and now tells you which.
 
+**Lost, or only softer?** A hair, a thin blade or a ring's prong that the printer cannot make is *lost*, however small a part of the model it is. The last of a sharp edge or a tip, which comes out a little blunter, is only a note, with how many millimetres it is about.
+
 Anything too fine is listed, counted and clickable — it lights up on the model, like any other diagnostic. Where detail would be lost you are told the size at which none would be: *"at 8× this size, about 7.9 mm tall, every detail would survive."* It **reports and points; it never changes the model** — printing it bigger, printing it on the other machine, thickening it or accepting the loss are all valid answers, and which one is right is yours to pick.
 
 **Nothing is claimed unless two independent measurements agree.** Every layer is sliced and drawn at the printer's own resolution, and morphological opening removes precisely what the machine cannot lay down; that measurement needs no normals and no watertight mesh, so it is the one that decides. Separately, a ray is fired into the surface at every face to measure the wall there — with Intel Embree behind it, 336,780 exact measurements in 0.4 s, returning 10.000 mm on a sphere of known thickness 10.000 mm. But it is only right while the surface faces the right way: on one real 694,000-face model with inconsistent winding it read a uniform 0.24 mm wall straight through a solid figure. So it never decides alone. On a mesh whose winding or watertightness is in doubt its findings are withheld and the panel says why, and where the two disagree, that disagreement is itself the finding. A printability check that quietly guesses is worse than none — it sends you to a six-hour print.
@@ -544,6 +546,10 @@ he turns round from wherever he happens to be standing.
 #### See what it costs your computer
 
 A thin **Resources** tab on the left edge, under the top bar, turns green, amber or red with how hard Meshwright is working your computer, and its tooltip says why and what helps. Click it and a panel slides out — the 3D view moves over, nothing is covered — with Meshwright's processor, memory (RAM), graphics card (GPU) and graphics memory (VRAM) use and a one-minute graph of each, the same figures for the whole computer, and the open model's faces, vertices and roughly how much memory it holds. Where Windows does not report graphics use (Remote Desktop, some older drivers) it says so instead of showing zero. Measuring costs a few milliseconds a second and stops when nothing is looking.
+
+#### English or Russian
+
+The window, its messages, and the filament guide come in English and Russian (по-русски). Meshwright follows the language of Windows; **About → Language** changes it from the next start.
 
 #### Keeps itself up to date
 

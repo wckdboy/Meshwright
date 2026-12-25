@@ -466,7 +466,7 @@ document.addEventListener('DOMContentLoaded', () => {
             // something that changed the model's size still frames it afresh.
             if (!showModel(res, { keepView: 'same-shape' })) return;   // another tab is on screen now
             $('report').classList.add('hidden');
-            setStatus(window.t(which === 'undo' ? 'app.undo_done' : 'app.redo_done', { id: res.state_id, operation: res.operation }), 'ok', 3000);
+            setStatus(window.t(which === 'undo' ? 'app.undo_done' : 'app.redo_done', { id: res.state_id, operation: res.operation_words || res.operation }), 'ok', 3000);
         } catch (e) {
             setStatus(window.t(which === 'undo' ? 'app.undo_failed' : 'app.redo_failed', { error: e.message }), 'error', 4000);
         }
@@ -1410,6 +1410,7 @@ document.addEventListener('DOMContentLoaded', () => {
             return null;
         }
         if (models.length === 1) {
+            if (found.left_out) logLine(`${name}: ${window.t('link.zip_left_out', { count: Number(found.left_out), n: fmt(found.left_out) })}`, 'warn');
             if (found.skipped && linkMod) logLine(`${name}: ${linkMod.logic.skippedLine(found.skipped)}`, 'info');
             return models[0].path;
         }

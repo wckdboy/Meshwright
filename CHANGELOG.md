@@ -4,9 +4,53 @@ All notable changes to Meshwright. Format based on [Keep a Changelog](https://ke
 
 ## [Unreleased]
 
-**Fur that looks like fur: hair all round the shape, five times as many strands, strands that stand
-up, and fuzzy skin you can turn up. And colours that follow the shape: stray triangles fixed along a
-detail's edge, and raised or carved details coloured in one step.**
+### Changed
+- **Thicken walls is faster on big figures, and reaches a little more of the model.** Where thickening
+  would fold a corner over, that corner is now put right on its own, without measuring the whole model
+  again. On a 4.8-million-triangle Tripo figure Thicken walls measured the model 55 times instead of 91,
+  and the surface left too thin went from 2.9% to 2.6%.
+
+## [2.32.1] - 2026-12-24
+
+**Big AI-made figures get through Make printable: far less memory, ZIPs with long names open, and Print
+check tells detail that is lost from detail that is only softer.**
+
+### Changed
+- **Print check tells lost detail from softer detail.** Every sharp edge ends finer than a nozzle, so
+  nearly every figure was told *Some detail will be lost*, for 0.0% of the model. Now a detail is lost
+  only when it stands clear of what does print: a hair, a thin blade, a ring's prong. The end of a sharp
+  edge or a tip is a note instead, saying how much it is about: *Prints, with the finest detail softer*.
+  Fine relief all over a model still counts as lost. Of 12 AI-made chess pieces and statues, Make
+  printable now takes all 12 to the end on a Bambu Lab A1 mini; before it was 2.
+- **Make printable** no longer sends you to look at the walls when only the very ends of sharp edges are
+  thin. That was nearly every figure.
+
+### Fixed
+- **Print check and walls are as fast in the installed program as they should be.** One file of the
+  ray-caster was missing from the installer, so the installed Meshwright measured walls the slow way:
+  on a 350,000-triangle chess queen Print check was still running after 8 minutes, using 40 GB. It takes
+  about 2 seconds. Running from the source ZIP was not affected.
+- **The printer list could stay empty** after a start, until the next one.
+- **Very big figures no longer run the computer out of memory.** Meshwright held on to copies of a model
+  it had finished with: every attempt of Thicken walls, and models already closed. On a 5-million-triangle
+  figure that could reach 20 GB. They are now given back straight away, and Thicken walls itself needs
+  about half the memory and less time, with exactly the same result.
+- When there is not enough memory for a step that measures walls or looks inside the model, Meshwright
+  says so and what to do. Before, the whole window could close.
+- **Make printable** carries on when one step fails, and says which one and why. Before, everything
+  stopped with an error and no report.
+- **Some of Tripo's ZIPs would not open** ("the names inside are too long for Windows"): 20 of 186 real
+  ones, because of one texture with a 120-character name. The folder a ZIP is unpacked to now has a
+  shorter name when that is needed. If a texture still cannot fit, the model opens without it and the log
+  says so.
+- Print check offered *1.0×* the size, or 8× when even that was not enough, for detail that is a very
+  small part of the model, such as one hair. It now gives the size that keeps every detail, or none.
+
+## [2.32.0] - 2026-12-24
+
+**Meshwright™ Studio speaks Russian. Fur looks like fur: hair all round the shape, five times as many
+strands, strands that stand up, and fuzzy skin you can turn up. And colours follow the shape: stray
+triangles fixed along a detail's edge, and raised or carved details coloured in one step.**
 
 ### Added
 - **Re-bake keeps the detail of a heavy model.** Ticking *Re-bake the texture* when reducing now also
@@ -65,6 +109,8 @@ detail's edge, and raised or carved details coloured in one step.**
   Strands are placed about 50 times faster.
 - A new spike area starts as a thick coat: 40 strands per cm², 0.8 mm roots, nearly even placement,
   varied lengths and leaning up, instead of 10 thick spikes per cm² scattered at random.
+- **Undo and Redo say what they took back** in words, such as *Painted with filaments*, instead of the
+  engine's own name for it. The checkup report names every change in words too.
 
 ## [2.31.0] - 2026-12-23
 

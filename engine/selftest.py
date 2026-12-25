@@ -19,6 +19,7 @@ import contextlib
 import importlib
 import json
 import os
+import platform
 import shutil
 import sys
 import tempfile
@@ -251,6 +252,14 @@ def run(out_path=None) -> int:
         from engine import printability as PA
         from engine import printers
 
+        # The blade alone proves nothing: trimesh measures it without Embree too, only so
+        # slowly that a real model never finishes. Linux on ARM has no Embree: engine/rays.py there.
+        caster = type(trimesh.creation.box().ray)
+        if sys.platform == "linux" and platform.machine() not in ("x86_64", "AMD64"):
+            assert "engine.rays" in caster.intersects_id.__module__, "rays are cast by trimesh alone"
+        else:
+            assert trimesh.ray.has_embree, f"Embree did not load: {trimesh.ray.ray_pyembree}"
+            assert "pyembree" in caster.__module__, "rays are not cast by Embree"
         listed = printers.catalogue()
         assert len(listed["machines"]) > 100, f"printer table missing: {len(listed['machines'])}"
         blade = trimesh.creation.box(extents=(10, 0.6, 18))

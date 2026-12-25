@@ -2788,6 +2788,12 @@ class MeshService(TextureServiceMixin, ColourServiceMixin, PackServiceMixin, Bat
                     "bounds": [b[0].tolist(), b[1].tolist()], "can_undo": len(self._states) > 1, "can_redo": False}
 
     # ---------------------------------------------------------------- history
+    @staticmethod
+    def _operation_words(st) -> str:
+        """What the change was, in the person's language ("Painted with filaments")."""
+        from engine import checkup as CK
+        return CK.operation_words({"operation": st.operation})
+
     def undo(self) -> dict:
         with self.lock:
             self._unparked()
@@ -2798,10 +2804,11 @@ class MeshService(TextureServiceMixin, ColourServiceMixin, PackServiceMixin, Bat
             self._bring_back(self._states[-2])
             st = self._states.pop()
             self._redo.append(st)
-            self.log(_t("log.undo", id=self.current.id, operation=self.current.operation), "warn")
+            words = self._operation_words(self.current)
+            self.log(_t("log.undo", id=self.current.id, operation=words), "warn")
             self.history.append({"operation": "undo", "to_state": self.current.id, "time": time.strftime("%H:%M:%S")})
             self._use_maps(self._maps_at(self.current))
-            return self._result(self.current)
+            return self._result(self.current, {"operation_words": words})
 
     def redo(self) -> dict:
         with self.lock:
@@ -2811,10 +2818,11 @@ class MeshService(TextureServiceMixin, ColourServiceMixin, PackServiceMixin, Bat
             self._bring_back(self._redo[-1])
             st = self._redo.pop()
             self._states.append(st)
-            self.log(_t("log.redo", id=st.id, operation=st.operation), "ok")
+            words = self._operation_words(st)
+            self.log(_t("log.redo", id=st.id, operation=words), "ok")
             self.history.append({"operation": "redo", "to_state": st.id, "time": time.strftime("%H:%M:%S")})
             self._use_maps(self._maps_at(st))
-            return self._result(st)
+            return self._result(st, {"operation_words": words})
 
     def revert(self) -> dict:
         with self.lock:
@@ -3997,7 +4005,7 @@ class MeshService(TextureServiceMixin, ColourServiceMixin, PackServiceMixin, Bat
                     raise ServiceError(str(why))
             lost = report.get("missing_share")
             self.log(f"{profile['name']}: {report['verdict']}"
-                     + (_t("log.finer_than", share=_share1(lost), size=_dec(profile['min_feature_mm'], 3))
+                     + (_t("log.finer_than", share=PA.share_words(lost), size=_dec(profile['min_feature_mm'], 3))
                         if lost else ""),
                      "warn" if not report["printable"] else "ok")
             for doubt in report["doubts"]:

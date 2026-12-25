@@ -49,11 +49,14 @@ the volume may only grow, and nothing may be thinner than before. A pass that fa
 retried at half the step, and if that fails too the work stops and says why — the
 model is never handed back worse than it came in.
 """
+import contextlib
+
 import numpy as np
 import trimesh
 
 from engine import cut as CUT
 from engine import i18n
+from engine import memory as MEM
 
 # A struck surface counts as the far side of the wall only when it faces within 60
 # degrees of straight back along the ray. Beyond that the ray length overstates the
@@ -79,6 +82,12 @@ MAX_HOLDS = 6                   # rounds of holding objecting places still befor
 # model of millions of faces a handful of rays always land differently after a move;
 # demanding none at all meant such a model was never thickened.
 HARM_SHARE = 0.02
+# Rays, and faces compared, this many at a time: the answers are the same, and five million
+# at once held a gigabyte of working arrays for the whole of the step.
+BLOCK = 500_000
+# What the work holds at its fullest, per face, over what was held when it began (measured on
+# models of 0.6 to 5 million faces, and rounded up).
+MEASURE_BYTES, THICKEN_BYTES = 350, 850
 
 
 # --------------------------------------------------------------------------- preparing
@@ -100,13 +109,22 @@ def _prepare(mesh):
     unique, inverse = trimesh.grouping.unique_rows(vertices, digits=digits)
     joined = trimesh.Trimesh(vertices=vertices[unique], faces=inverse[faces], process=False)
 
-    if not joined.is_watertight:
+    closed, consistent = joined.is_watertight, joined.is_winding_consistent
+    _lighten(joined)                                   # the edge tables were only for that question
+    if not closed:
         return None, None, i18n.t("engine.wall_thickness.open")
-    if not joined.is_winding_consistent:
+    if not consistent:
         return None, None, i18n.t("engine.wall_thickness.mixed")
-    if not joined.volume > 0:
+    if not _volume(joined) > 0:
         return None, None, i18n.t("engine.wall_thickness.inside_out")
     return joined, inverse, None
+
+
+def _lighten(mesh):
+    """Drop what trimesh and the ray-caster worked out about a mesh. Either is worked out again if asked for."""
+    mesh._cache.clear()
+    with contextlib.suppress(AttributeError):          # trimesh's own ray-caster keeps none
+        mesh.ray._cache.clear()
 
 
 def _step(mesh):
@@ -117,13 +135,24 @@ def _step(mesh):
 
 
 def _face_geometry(mesh):
-    corners = np.asarray(mesh.vertices, np.float64)[np.asarray(mesh.faces, np.int64)]
+    return _triangles(np.asarray(mesh.vertices, np.float64)[np.asarray(mesh.faces, np.int64)])
+
+
+def _triangles(corners):
+    """(corners, unit normals, areas, which have an area) of triangles given by their corners."""
     cross = np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0])
     length = np.linalg.norm(cross, axis=1)
     usable = length > 1e-14
     normals = np.zeros_like(cross)
     normals[usable] = cross[usable] / length[usable, None]
     return corners, normals, length * 0.5, usable
+
+
+def _volume(mesh):
+    """`mesh.volume` to the last bit, without the ten arrays trimesh fills to work it out."""
+    corners = np.asarray(mesh.vertices, np.float64)[np.asarray(mesh.faces, np.int64)]
+    a, b = corners[:, 1, 1:] - corners[:, 0, 1:], corners[:, 2, 1:] - corners[:, 1, 1:]
+    return float((corners[:, :, 0].sum(axis=1) * (a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0])).sum() / 6.0)
 
 
 # --------------------------------------------------------------------------- measuring
@@ -143,6 +172,13 @@ def _survey(mesh, rows=None):
     if not len(rows):
         return thickness, far_face, area
 
+    for at in range(0, len(rows), BLOCK):
+        _survey_rows(mesh, rows[at:at + BLOCK], corners, normals, thickness, far_face)
+    return thickness, far_face, area
+
+
+def _survey_rows(mesh, rows, corners, normals, thickness, far_face):
+    """`_survey` for these faces, written into `thickness` and `far_face`."""
     step = _step(mesh)
     centre = corners[rows].mean(axis=1)
     direction = -normals[rows]
@@ -173,7 +209,6 @@ def _survey(mesh, rows=None):
         again = ~leaving & np.isfinite(along)
         pending = pending[again]
         origin[pending] = centre[pending] + direction[pending] * (np.maximum(along[again], 0.0) + step)[:, None]
-    return thickness, far_face, area
 
 
 def _weighted_median(values, weights):
@@ -236,6 +271,7 @@ def measure(mesh, min_wall_mm: float, max_samples: int = 200_000) -> dict:
     not tip the result.
     """
     limit = _check_limit(min_wall_mm)
+    MEM.need(len(getattr(mesh, "faces", ())) * MEASURE_BYTES)
     joined, _, reason = _prepare(mesh)
     if reason:
         return {"available": False, "reason": reason, "min_wall_mm": limit}
@@ -286,7 +322,7 @@ def _adjacency(mesh):
     return graph, degree
 
 
-def _open_distance(mesh, starts, directions, owners=None):
+def _open_distance(mesh, starts, directions, owners=None, geometry=None):
     """
     How far each ray travels from `starts` before meeting a surface; inf if none.
 
@@ -294,10 +330,17 @@ def _open_distance(mesh, starts, directions, owners=None):
     concave corner a vertex's own neighbours can be clipped by its ray, and they are
     not in the way. So are surfaces met almost edge-on — a vertex sliding along the
     face beside it is not moving into it, and the distance to a plane the ray nearly
-    lies in is whatever the rounding says.
+    lies in is whatever the rounding says. `geometry` is `_face_geometry(mesh)`, when the
+    caller has it already.
     """
+    geometry = _face_geometry(mesh) if geometry is None else geometry
+    if len(starts) > BLOCK:
+        return np.concatenate([
+            _open_distance(mesh, starts[at:at + BLOCK], directions[at:at + BLOCK],
+                           None if owners is None else owners[at:at + BLOCK], geometry)
+            for at in range(0, len(starts), BLOCK)])
     faces = np.asarray(mesh.faces, np.int64)
-    corners, normals, _, _ = _face_geometry(mesh)
+    corners, normals, _, _ = geometry
     step = _step(mesh)
     room = np.full(len(starts), np.inf)
     travelled = np.full(len(starts), step)
@@ -334,7 +377,7 @@ def _share_of_gap(gap, keep):
     return np.maximum(0.0, (gap - keep) * 0.5)
 
 
-def _room(mesh, moving, heading, keep):
+def _room(mesh, moving, heading, keep, geometry):
     """
     How far each moving vertex may travel without closing a gap below `keep`.
 
@@ -348,14 +391,15 @@ def _room(mesh, moving, heading, keep):
     """
     faces = np.asarray(mesh.faces, np.int64)
     vertices = np.asarray(mesh.vertices, np.float64)
-    corners, normals, _, usable = _face_geometry(mesh)
-    room = _share_of_gap(_open_distance(mesh, vertices[moving], heading, moving), keep)
+    corners, normals, _, usable = geometry
+    room = _share_of_gap(_open_distance(mesh, vertices[moving], heading, moving, geometry), keep)
 
     where = np.full(len(vertices), -1, np.int64)
     where[moving] = np.arange(len(moving))
     touched = np.flatnonzero((where[faces] >= 0).any(axis=1) & usable)
     if len(touched):
-        allowed = _share_of_gap(_open_distance(mesh, corners[touched].mean(axis=1), normals[touched]), keep)
+        allowed = _share_of_gap(_open_distance(mesh, corners[touched].mean(axis=1), normals[touched],
+                                               geometry=geometry), keep)
         corner_of = where[faces[touched]]                  # (k, 3) position in `moving`, or -1
         for c in range(3):
             slot = corner_of[:, c]
@@ -411,7 +455,7 @@ def _displacement(mesh, thickness, far_face, thin, target, limit):
     """
     faces = np.asarray(mesh.faces, np.int64)
     vertices = np.asarray(mesh.vertices, np.float64)
-    corners, normals, area, _ = _face_geometry(mesh)
+    geometry = corners, normals, area, _ = _face_geometry(mesh)
     n = len(vertices)
     keep = limit
 
@@ -427,7 +471,8 @@ def _displacement(mesh, thickness, far_face, thin, target, limit):
     # each face, rather than discovered later by a pass that fails.
     sides = np.unique(np.concatenate([own, far[has_far]]))
     room = np.full(len(faces), np.inf)
-    room[sides] = _share_of_gap(_open_distance(mesh, corners[sides].mean(axis=1), normals[sides]), keep)
+    room[sides] = _share_of_gap(_open_distance(mesh, corners[sides].mean(axis=1), normals[sides],
+                                               geometry=geometry), keep)
     own_room = room[own]
     far_room = np.where(has_far, room[np.maximum(far, 0)], 0.0)
     own_amount = np.minimum(shortfall * 0.5, own_room)
@@ -482,11 +527,13 @@ def _displacement(mesh, thickness, far_face, thin, target, limit):
     magnitude[knife] = 0.0
     move = direction * magnitude[:, None]
     patch = magnitude > 0
+    del vid, push, normal, weight, agree, needed, summed, asked
 
     graph = degree = None
     if patch.any():
         graph, degree = _adjacency(mesh)
         move = _evened(mesh, move, patch)
+        mesh._cache.clear()                            # the edge tables; the ray-caster's copy stays
 
     # Fade the move out around the patch so the thickened area does not end in a ledge.
     # The fade is spread along the mesh, then limited by real distance: a vertex joined
@@ -514,56 +561,85 @@ def _displacement(mesh, thickness, far_face, thin, target, limit):
     if len(moving):
         size = np.linalg.norm(move[moving], axis=1)
         heading = move[moving] / size[:, None]
-        allowed = _room(mesh, moving, heading, keep)
+        allowed = _room(mesh, moving, heading, keep, geometry)
         short = size > allowed
         move[moving[short]] = heading[short] * allowed[short, None]
     return move, knife, cramped
 
 
-def _turned_faces(before, after):
-    """Mask of faces whose orientation reversed, or that collapsed to nothing, in the move."""
-    _, n0, a0, _ = _face_geometry(before)
-    _, n1, a1, _ = _face_geometry(after)
-    dot = np.einsum("ij,ij->i", n0, n1)
-    return (dot <= 0) & (a0 > 0) | (a1 < a0 * 1e-6)
+def _turned_faces(faces, before, after):
+    """Which of `faces` reversed, or collapsed to nothing, between two sets of corner positions."""
+    turned = np.zeros(len(faces), bool)
+    for at in range(0, len(faces), BLOCK):
+        block = faces[at:at + BLOCK]
+        _, n0, a0, _ = _triangles(before[block])
+        _, n1, a1, _ = _triangles(after[block])
+        dot = np.einsum("ij,ij->i", n0, n1)
+        turned[at:at + BLOCK] = (dot <= 0) & (a0 > 0) | (a1 < a0 * 1e-6)
+    return turned
 
 
-def _turned_over(before, after):
-    """How many faces the move turned over or collapsed."""
-    return int(_turned_faces(before, after).sum())
+def _with_neighbours(faces, hold):
+    """Those vertices and every one an edge joins to them, which lean on them."""
+    wider = hold.copy()
+    wider[faces[hold[faces].any(axis=1)].ravel()] = True
+    return wider
 
 
-def _harmed(current, trial, new, old, tolerance):
+def _settle(faces, vertices, move, scale):
+    """
+    Hold still, in `move`, the corners of every face the move would turn over, and their
+    neighbours, until none is turned. Returns the vertices held.
+
+    Holding one place can turn a face beside it, so it takes a few rounds, but only the
+    faces next to what was just held can have changed: on five million faces the first
+    look takes seconds and the rest next to nothing. A face whose corners all stay is as
+    it was, so this always ends.
+    """
+    held = np.zeros(len(vertices), bool)
+    look = faces
+    while len(look):
+        turned = look[_turned_faces(look, vertices, vertices + move * scale)]
+        if not len(turned):
+            break
+        hold = np.zeros(len(vertices), bool)
+        hold[turned.ravel()] = True
+        hold = _with_neighbours(faces, hold) & (move != 0).any(axis=1)
+        move[hold] = 0.0
+        held |= hold
+        look = faces[hold[faces].any(axis=1)]
+    return held
+
+
+def _harmed(current, new, old, tolerance):
     """
     Vertices to hold still so the rest of a pass can be kept: those of every face the
-    trial turned over, made thin when it was not, or made thinner than it was — and of
-    the face on the far side of each such wall, which is as likely to be the culprit.
+    trial made thin when it was not, or made thinner than it was — and of the face on
+    the far side of each such wall, which is as likely to be the culprit.
 
     On a sculpted model of millions of faces some corner always objects. Throwing the
     whole pass away for it meant that such a model was never thickened at all.
     """
-    bad = _turned_faces(current, trial)
-    if new["summary"] is not None:
-        was, now = old["thickness"], new["thickness"]
-        bad |= new["summary"]["thin"] & ~old["summary"]["thin"]
-        with np.errstate(invalid="ignore"):
-            bad |= new["summary"]["thin"] & (now < was - tolerance)
+    if new["summary"] is None:
+        return np.zeros(0, np.int64)
+    was, now = old["thickness"], new["thickness"]
+    with np.errstate(invalid="ignore"):
+        bad = new["summary"]["thin"] & (~old["summary"]["thin"] | (now < was - tolerance))
     rows = np.flatnonzero(bad)
     if not len(rows):
         return np.zeros(0, np.int64)
-    far = new["far"][rows] if new["summary"] is not None else np.zeros(0, np.int64)
+    far = new["far"][rows]
     rows = np.unique(np.concatenate([rows, far[far >= 0]]))
     hold = np.zeros(len(current.vertices), bool)
-    hold[np.asarray(current.faces, np.int64)[rows].ravel()] = True
-    graph, _ = _adjacency(current)
-    hold |= (graph @ hold.astype(np.float64)) > 0      # and their neighbours, which lean on them
-    return np.flatnonzero(hold)
+    faces = np.asarray(current.faces, np.int64)
+    hold[faces[rows].ravel()] = True
+    return np.flatnonzero(_with_neighbours(faces, hold))
 
 
 def _state(mesh, limit):
     thickness, far_face, area = _survey(mesh)
     return {"thickness": thickness, "far": far_face, "area": area,
-            "summary": _summary(thickness, area, limit), "volume": float(mesh.volume)}
+            "summary": _summary(thickness, area, limit), "volume": _volume(mesh)}
 
 
 def _public(summary):
@@ -615,6 +691,7 @@ def thicken(mesh, min_wall_mm: float, max_passes: int = 6, most_mm=None) -> tupl
     cannot be measured.
     """
     limit = _check_limit(min_wall_mm)
+    MEM.need(len(getattr(mesh, "faces", ())) * THICKEN_BYTES)
     joined, inverse, reason = _prepare(mesh)
     if reason:
         raise ValueError(reason)
@@ -627,6 +704,7 @@ def thicken(mesh, min_wall_mm: float, max_passes: int = 6, most_mm=None) -> tupl
     faces = np.asarray(joined.faces, np.int64)
     current = joined
     original = state = _state(joined, limit)
+    del joined                                         # `current` moves on; the first one need not stay
     if original["summary"] is None:
         raise ValueError(i18n.t("engine.wall_thickness.none_measured"))
 
@@ -672,15 +750,23 @@ def thicken(mesh, min_wall_mm: float, max_passes: int = 6, most_mm=None) -> tupl
         accepted = None
         scale = 1.0
         for attempt in range(MAX_HOLDS + MAX_HALVINGS + 1):
+            # The attempt before this one, and the pass before that, are finished with. At five
+            # million faces each held over a gigabyte until Python got round to it.
+            trial = trial_state = None
+            _lighten(current)
+            MEM.let_go()
+            held |= _settle(faces, np.asarray(current.vertices, np.float64), move, scale)
+            if not np.any(move):
+                break
             trial = trimesh.Trimesh(vertices=np.asarray(current.vertices) + move * scale,
                                     faces=faces, process=False)
             trial_state = _state(trial, limit)
-            if not _turned_over(current, trial) and _no_worse(trial_state, state, tolerance):
+            if _no_worse(trial_state, state, tolerance):
                 accepted = (trial, trial_state)
                 break
             # First hold still the places that object and keep the rest; only when that
             # has not been enough is the whole pass made smaller.
-            hold = _harmed(current, trial, trial_state, state, tolerance) if attempt < MAX_HOLDS else ()
+            hold = _harmed(current, trial_state, state, tolerance) if attempt < MAX_HOLDS else ()
             if len(hold) and np.any(move[hold]):
                 move[hold] = 0.0
                 held[hold] = True
@@ -705,6 +791,8 @@ def thicken(mesh, min_wall_mm: float, max_passes: int = 6, most_mm=None) -> tupl
     if changed:
         # The last word is a check of the whole result against what came in, not of
         # the last pass against the one before it.
+        trial = trial_state = accepted = current = None
+        MEM.let_go()
         whole = trimesh.Trimesh(vertices=final, faces=faces, process=False)
         if not (whole.is_watertight and whole.is_winding_consistent and _no_worse(state, original, tolerance)):
             notes.append(i18n.t("engine.wall_thickness.failed_check"))

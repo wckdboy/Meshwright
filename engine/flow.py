@@ -20,10 +20,12 @@ A step that would make the model worse is refused by the same guard as everywher
 else, and the flow carries on with the model as it was, saying so.
 """
 import time
+import traceback
 
 import numpy as np
 
 from engine import i18n
+from engine import memory as MEM
 
 # Walls are thickened a gentle step at a time (engine/wall_thickness.py); this many
 # steps at most, stopping early once no wall is too thin or a step changes nothing.
@@ -32,6 +34,10 @@ WALL_PASSES = 3
 # 5M-face figure took two passes and eight minutes, and moved nothing (measured 2026-12-18).
 # The Walls card still shows where they are.
 WALL_TRACE = 0.001
+# Thinner than this share, it is only where faces meet in a sharp edge: nearly every figure has
+# some, and nobody needs to go and look (16 of 16 real models, 2026-12-24). A hair on a 150 mm
+# figure is five times as much, and the print check looks for those as well.
+WALL_EDGES = 0.0001
 # A pass that takes off less than this share of the thin surface, and thickens the thinnest wall
 # by less than WALL_GAIN_MM, is the last: the next one costs as long and would do as little.
 WALL_GAIN_SHARE = 0.1
@@ -73,6 +79,12 @@ _IDS = "engine.flow."
 
 def _t(_id: str, **params) -> str:
     return i18n.t(_IDS + _id, **params)
+
+
+def _broke(why: Exception, partway: bool) -> str:
+    """What to say about a step that stopped on an error of its own. `partway`: after changing the model."""
+    said = _t("no_memory") if MEM.ran_out(why) else _t("broke", kind=type(why).__name__, why=why)
+    return f"{said} {_t('broke_kept' if partway else 'broke_left')}"
 
 
 def _fig(text: str) -> str:
@@ -195,6 +207,13 @@ class FlowMixin:
                                                                     report=list(report)))
                     except ServiceError as why:
                         entry.update(status="failed", detail=str(why))
+                    except Cancelled:
+                        raise
+                    except Exception as why:         # noqa: BLE001 - one step's fault must not lose the others
+                        traceback.print_exc()
+                        entry.update(status="failed", detail=_broke(why, self.current.id != before["state_id"]))
+                        self.log(f"{_title(step)}: {entry['detail']}", "error")
+                    MEM.let_go()
                     entry["after"] = _summary(self.current)
                     # Undo presses it takes back: the states it made (cut to fit lays the parts
                     # out too; colours may split large triangles first).
@@ -211,7 +230,9 @@ class FlowMixin:
             changed = [e["title"] for e in report if e.get("status") == "done" and e["before"]["state_id"] != e["after"]["state_id"]]
             # Stopped between two passes of a step (walls): what it had done is kept.
             partway = bool(stopped) and last["state_id"] != (report[-1]["after"] if report else first)["state_id"]
-            said = changed + ([_t("part_of", step=_title(stopped))] if partway else [])
+            said = changed + [_t("part_of", step=e["title"]) for e in report if e.get("status") == "failed"
+                              and e["before"]["state_id"] != e["after"]["state_id"]]
+            said += [_t("part_of", step=_title(stopped))] if partway else []
             self.log(_t("log.finished", steps=", ".join(said)) if said else _t("log.finished_nothing"), "ok")
             out = self._result(self.current, {
                 "flow": {"printer": profile["name"], "steps": report, "before": first, "after": last,
@@ -266,6 +287,8 @@ class FlowMixin:
         if not check.get("thin_share"):
             return {"status": "skipped", "detail": _t("walls.fine", least=least, thinnest=thinnest)}
         start = check["thin_share"]
+        if start < WALL_EDGES:
+            return {"status": "skipped", "detail": _t("walls.edges", least=least)}
         if start < WALL_TRACE:
             # Your call, not "nothing needed": a few spots can be a tip or a prong that snaps.
             return {"status": "advice", "detail": _t("walls.trace", share=_share(start), least=least, thinnest=thinnest)}

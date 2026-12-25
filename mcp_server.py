@@ -34,6 +34,7 @@ except ImportError as missing:                       # pragma: no cover - depend
     raise SystemExit(1)
 
 from engine import filament_fit, i18n, knowledge
+from engine import memory as _memory
 from engine.service import ServiceError
 from engine.validation import ValidationError
 from engine.version import __version__
@@ -236,7 +237,8 @@ def _call_raw(fn, *args, heavy=None, about_model=True, **kwargs) -> dict:
         except (ServiceError, ValidationError) as e:
             out = {"success": False, "error": str(e)}
         except Exception as e:                       # noqa: BLE001 - an engine fault must not end the conversation
-            out = {"success": False, "error": f"Meshwright hit an unexpected problem ({type(e).__name__}: {e}). "
+            out = {"success": False, "error": i18n.t("engine.app.no_memory") if _memory.ran_out(e) else
+                                              f"Meshwright hit an unexpected problem ({type(e).__name__}: {e}). "
                                               "The model is as it was before this step; undo is still available."}
         out = dict(out) if isinstance(out, dict) else {"success": True, "result": out}
         if about_model:
@@ -531,6 +533,8 @@ async def remove_my_printer(ctx: Context, printer: str) -> str:
 async def check_printer(ctx: Context, printer_id: str = "", technology: str = "", nozzle_mm: float = 0.0,
                         pixel_um: float = 0.0, layer_mm: float = 0.0, thorough: bool = False) -> str:
     """Measure the model against one printer: what is too fine to print, and whether it fits.
+    unprintable_detail stands clear of what prints and is lost; small_detail (small_mm at most) is the
+    last of sharp edges and tips, which only come out blunter.
     Give a printer_id from list_printers, or technology ('fdm' or 'resin') with nozzle_mm or pixel_um."""
     return await _run(ctx, service.printability, printer_id, technology, pixel_um, nozzle_mm, layer_mm, thorough,
                       heavy="printability")

@@ -233,7 +233,7 @@ def test_the_materials_refusal_carries_its_code_in_russian(russian):
 
 def test_the_windows_file_errors_in_russian_and_english(russian):
     import app
-    gone = FileNotFoundError(2, "No such file", r"C:\x\robot.stl")
+    gone = FileNotFoundError(2, "No such file", r"C:\x\robot.stl" if os.name == "nt" else "/x/robot.stl")
     assert "robot.stl" in _russian(app._plain_os_error(gone))
     i18n.set_language("en", export=False)
     assert app._plain_os_error(gone) == ("Meshwright could not find robot.stl. It may have been moved, renamed "
@@ -273,3 +273,26 @@ def test_every_id_these_modules_ask_for_is_in_both_catalogues():
             if key not in en or key not in ru:
                 missing.append(f"{path}: {key}")
     assert not missing, missing
+
+
+def test_every_change_a_model_can_have_is_said_in_words():
+    """Undo's line and the checkup report name each change: none may show as its own id."""
+    import ast
+    import pathlib
+
+    from engine import checkup
+
+    # Which argument of each is the operation's name.
+    makers = {"_commit": 1, "_push_paint": 2, "_commit_drilled": 2, "_repaint": 3, "_paint_step": 3, "_cut": 5, "_State": 3}
+    names = set()
+    for path in pathlib.Path(checkup.__file__).parent.glob("*.py"):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if not isinstance(node, ast.Call):
+                continue
+            place = makers.get(getattr(node.func, "attr", getattr(node.func, "id", "")))
+            if place is not None and len(node.args) > place:
+                given = node.args[place]
+                if not isinstance(given, ast.Subscript):          # a name read back from a file is one of these
+                    names |= {n.value for n in ast.walk(given) if isinstance(n, ast.Constant) and isinstance(n.value, str)}
+    assert len(names) > 35, names
+    assert not sorted(names - set(checkup.OPERATIONS))
