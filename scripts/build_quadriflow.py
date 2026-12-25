@@ -22,6 +22,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import time
 import urllib.request
 import zipfile
 
@@ -71,11 +72,16 @@ def wheel_tag(system=sys.platform, machine=None) -> str:
 def fetch(name: str) -> bytes:
     url, wanted = SOURCES[name]
     request = urllib.request.Request(url, headers={"User-Agent": "Meshwright-build"})
-    try:
-        with urllib.request.urlopen(request, timeout=120) as answer:
-            data = answer.read()
-    except OSError as exc:
-        raise Trouble(f"{url} could not be downloaded: {exc}") from exc
+    for wait in (2, 10, None):
+        try:
+            with urllib.request.urlopen(request, timeout=120) as answer:
+                data = answer.read()
+            break
+        except OSError as exc:
+            # A site that is busy for a moment (503) is asked again; a file that is gone is not.
+            if wait is None or getattr(exc, "code", 500) < 500:
+                raise Trouble(f"{url} could not be downloaded: {exc}") from exc
+            time.sleep(wait)
     got = hashlib.sha256(data).hexdigest()
     if got != wanted:
         raise Trouble(f"{url} is not the file this script was written for (SHA-256 {got}), so it was not used.")

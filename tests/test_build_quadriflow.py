@@ -11,6 +11,7 @@ import io
 import os
 import subprocess
 import sys
+import urllib.error
 import zipfile
 
 import pytest
@@ -48,6 +49,46 @@ def wheel(published, tmp_path):
     library.write_bytes(b"compiled here")
     licences.write_text("QuadriFlow\n")
     return build.pack(published, str(library), str(licences), str(tmp_path / "wheels"))
+
+
+class _Answer(io.BytesIO):
+    def __enter__(self):
+        return self
+
+
+def _site(monkeypatch, *answers):
+    """A download site that gives these answers in turn. Returns the waits between the tries."""
+    waits, left = [], list(answers)
+
+    def urlopen(request, timeout):
+        answer = left.pop(0)
+        if isinstance(answer, int):
+            raise urllib.error.HTTPError(request.full_url, answer, "Backend.max_conn reached", {}, None)
+        return _Answer(answer)
+
+    monkeypatch.setattr(build.urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(build.time, "sleep", waits.append)
+    monkeypatch.setitem(build.SOURCES, "bridge", ("https://example.org/bridge.cpp", hashlib.sha256(b"code").hexdigest()))
+    return waits
+
+
+def test_a_site_that_is_busy_for_a_moment_is_asked_again(monkeypatch):
+    waits = _site(monkeypatch, 503, 503, b"code")
+    assert build.fetch("bridge") == b"code" and len(waits) == 2
+
+
+def test_a_site_that_stays_busy_is_named_after_a_few_tries(monkeypatch):
+    waits = _site(monkeypatch, *[503] * 9)
+    with pytest.raises(build.Trouble, match="example.org/bridge.cpp could not be downloaded.*503"):
+        build.fetch("bridge")
+    assert len(waits) == 2
+
+
+def test_a_file_that_is_gone_is_not_asked_for_again(monkeypatch):
+    waits = _site(monkeypatch, 404, b"code")
+    with pytest.raises(build.Trouble, match="404"):
+        build.fetch("bridge")
+    assert not waits
 
 
 def test_the_wheel_holds_this_systems_library_and_no_other(wheel):
