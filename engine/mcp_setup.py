@@ -43,7 +43,11 @@ def server_command() -> dict:
 
 
 def desktop_config_paths(appdata: str | None = None, localappdata: str | None = None) -> list[str]:
-    """Claude Desktop's settings files here: the ordinary install, and on Windows the Microsoft Store one."""
+    """
+    Claude Desktop's settings files here: the ordinary install, and on Windows the Microsoft Store
+    one. Told which folders to look in, it looks in no others.
+    """
+    here = appdata is None and localappdata is None
     appdata = appdata if appdata is not None else os.environ.get("APPDATA", "")
     localappdata = localappdata if localappdata is not None else os.environ.get("LOCALAPPDATA", "")
     found = []
@@ -52,7 +56,7 @@ def desktop_config_paths(appdata: str | None = None, localappdata: str | None = 
     if localappdata:
         pattern = os.path.join(localappdata, "Packages", "Claude_*", "LocalCache", "Roaming", "Claude")
         found += [os.path.join(folder, CONFIG_NAME) for folder in sorted(glob.glob(pattern))]
-    if sys.platform != "win32":
+    if here and sys.platform != "win32":
         home = os.path.expanduser("~")
         folder = (os.path.join(home, "Library", "Application Support") if sys.platform == "darwin"
                   else os.environ.get("XDG_CONFIG_HOME") or os.path.join(home, ".config"))

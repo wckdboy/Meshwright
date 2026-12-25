@@ -144,10 +144,10 @@ def test_claude_desktops_settings_are_found(system, folder, tmp_path, monkeypatc
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.setenv("USERPROFILE", str(tmp_path))
     monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)
-    assert mcp_setup.desktop_config_paths("", "") == []
+    assert mcp_setup.desktop_config_paths() == []
     where = tmp_path.joinpath(*folder)
     where.mkdir(parents=True)
-    assert mcp_setup.desktop_config_paths("", "") == [str(where / mcp_setup.CONFIG_NAME)]
+    assert mcp_setup.desktop_config_paths() == [str(where / mcp_setup.CONFIG_NAME)]
 
 
 def test_an_appimage_is_started_as_itself(tmp_path, monkeypatch):

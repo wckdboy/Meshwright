@@ -39,7 +39,9 @@ def test_from_source_the_server_runs_on_the_projects_python():
 def test_the_lines_to_paste_quote_paths_with_spaces():
     lines = M.snippets(CMD)
     assert json.loads(lines["json"]) == {"mcpServers": {"meshwright": {"command": CMD["command"], "args": ["--mcp"]}}}
-    assert lines["claude_code"] == r'claude mcp add meshwright -- "C:\Program Files\Meshwright\Meshwright.exe" --mcp'
+    # Quoted for the shell the line is pasted into: Windows' own, or a Mac's and Linux's.
+    quoted = f'"{CMD["command"]}"' if os.name == "nt" else f"'{CMD['command']}'"
+    assert lines["claude_code"] == f"claude mcp add meshwright -- {quoted} --mcp"
 
 
 def test_both_kinds_of_claude_desktop_install_are_found(tmp_path):
