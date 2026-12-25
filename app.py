@@ -2569,14 +2569,17 @@ def _page_url(ui_dir: str) -> str:
 def _page_port(ports=PAGE_PORTS) -> int | None:
     """
     The first port in `ports` nothing is listening on (None: let pywebview choose).
-    A plain bind fails while another program listens there, even one that allowed
+    The bind fails while another program listens there, even one that allowed
     sharing, but not for connections of an earlier run still closing (TIME_WAIT), so
-    a quick restart keeps its address.
+    a quick restart keeps its address. On Windows a plain bind does that; elsewhere it
+    takes SO_REUSEADDR, which on Windows would share the port with the other program.
     """
     import socket
     for port in ports:
         probe = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         try:
+            if os.name != "nt":
+                probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             probe.bind(("127.0.0.1", port))
             return port
         except OSError:
