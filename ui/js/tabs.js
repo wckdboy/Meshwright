@@ -446,6 +446,8 @@
     let strip = null, track = null, plus = null, arrowL = null, arrowR = null, card = null;
     // In a model's own window (index.html sets it from #detached=<id>): the id of its one tab.
     const DETACHED = window.meshwrightDetached || null;
+    // Two windows. Drawn, because most fonts on Linux have no character for it (it was U+29C9).
+    const POP_ICON = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4 4V1.5h6.5V8H8M1.5 4H8v6.5H1.5Z" fill="none" stroke="currentColor" stroke-width="1.1"/></svg>';
     const isDetached = id => { const v = views.get(id); return !!(v && v.info && v.info.detached); };
     // Tabs the main window can show: not opening, not in a window of their own.
     const docked = () => order.filter(x => views.has(x) && !views.get(x).pending && !isDetached(x));
@@ -1274,7 +1276,7 @@
             + `<span class="tab-park" aria-hidden="true" title="${attr(t('tabs.strip.parked_tip'))}">&#8681;</span>`
             + '<span class="tab-name"></span>'
             + '<span class="tab-dot" aria-hidden="true"></span>'
-            + `<button type="button" class="tab-pop" tabindex="-1" aria-label="${attr(t('tabs.strip.pop'))}">&#10697;</button>`
+            + `<button type="button" class="tab-pop" tabindex="-1" aria-label="${attr(t('tabs.strip.pop'))}">${POP_ICON}</button>`
             + `<button type="button" class="tab-x" tabindex="-1" aria-label="${attr(t('common.close'))}">&times;</button>`;
         els.set(id, el);
         return el;
