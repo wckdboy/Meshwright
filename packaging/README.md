@@ -104,7 +104,7 @@ that fails it. The self-test runs with an empty home folder and nothing of the e
 
 QuadriFlow is compiled by `install.sh` (`scripts/build_quadriflow.py`) except on Linux on Intel and AMD,
 where PyPI has it. The tools that make the AppImage are downloaded once into `build/tools`, each checked
-against the SHA-256 written in the script.
+against the SHA-256 written in the script. Linux also needs `binutils`.
 
 On a Linux machine without a display the self-test checks that the window's libraries load, and no more.
 Start the result once on a desktop before you give it to anyone.

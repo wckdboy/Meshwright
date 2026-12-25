@@ -249,7 +249,7 @@ so look before you delete them.
 ## On Linux
 
 You need a 64-bit system on Intel, AMD or ARM, about 4 GB of free space and an internet connection while
-you install. Meshwright was tried on Ubuntu 24.04.
+you install. Meshwright was tried on Ubuntu 22.04 (Intel) and 24.04 (ARM).
 
 1. A few small libraries for the window are missing on many systems. Get them once:
 
@@ -257,6 +257,9 @@ you install. Meshwright was tried on Ubuntu 24.04.
    |---|---|
    | Ubuntu, Debian | `sudo apt install libxcb-cursor0` |
    | Fedora | `sudo dnf install xcb-util-cursor` |
+
+   A system without a desktop also misses what every desktop brings (Ubuntu: `sudo apt install
+   libglib2.0-0 libgl1 libegl1 libnss3`). `./install.sh --check` names a library that is missing.
 
    On ARM one of the mesh engines is compiled on your computer, and the window needs two more
    libraries: `sudo apt install g++ libsnappy1v5 libminizip1t64` (Fedora: `gcc-c++ snappy minizip`).

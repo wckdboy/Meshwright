@@ -30,6 +30,9 @@ MACHINE=$(uname -m)
 echo "Meshwright $VERSION, $EDITION edition, $(uname -s) $MACHINE"
 
 step 1 "Checking the build tools"
+if [ "$(uname -s)" = Linux ] && ! command -v objdump >/dev/null; then
+    fail "PyInstaller needs objdump. Get it with: sudo apt install binutils    (Fedora: sudo dnf install binutils)"
+fi
 if ! "$PY" -c "import PyInstaller" 2>/dev/null; then
     [ -x .tools/uv ] || fail "PyInstaller is missing: install requirements-build.txt into .venv."
     .tools/uv pip install --quiet --python "$PY" -r requirements-build.txt

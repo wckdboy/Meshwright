@@ -156,7 +156,7 @@ def run(out_path=None) -> int:
     def dilate():
         import numpy as np
         from PIL import Image
-        assert seam_fixer.HAS_CV2, "OpenCV is not in this build"
+        assert seam_fixer.HAS_CV2, "OpenCV is not in this build, or does not load (scripts/check_install.py says why)"
         mask = np.zeros((64, 64), np.uint8)
         mask[20:40, 20:40] = 255
         out = seam_fixer.dilate_texture_gutters(Image.new("RGB", (64, 64), (200, 50, 50)),
