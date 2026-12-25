@@ -213,7 +213,7 @@ tampered download is refused, not run.
 ## On a Mac
 
 You need about 2 GB of free space and an internet connection while you install. Meshwright was tried on
-a Mac with an Apple chip. It should run on an Intel Mac as well, but nobody has tried that yet.
+a Mac with an Apple chip. On an Intel Mac all tests pass, but nobody has worked with it there yet.
 
 1. Open **Terminal** and get Apple's command line tools, if you do not have them:
    `xcode-select --install`. One of the mesh engines is compiled on your Mac, and they do that.
