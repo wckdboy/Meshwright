@@ -3,6 +3,8 @@
 #     .venv\Scripts\python -m pip install -r requirements-build.txt
 #     powershell -File packaging\build.ps1
 #
+# On a Mac and on Linux packaging/build.sh installs them itself.
+#
 # Kept apart from requirements-dev.txt: nobody who is only running the tests
 # needs a freezer, and it is a sizeable install.
 -r requirements.txt

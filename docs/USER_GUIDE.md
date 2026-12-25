@@ -4,6 +4,21 @@ Not installed yet? **[docs/INSTALL.md](INSTALL.md)** takes you through it step b
 Python or other setup needed. If anything goes wrong during installation, its *When something goes
 wrong* section explains each message.
 
+## On a Mac and on Linux
+
+This guide was written on Windows. Everything in it works the same on a Mac and on Linux, apart from these:
+
+| In this guide | On a Mac | On Linux |
+|---|---|---|
+| <kbd>Ctrl</kbd> with a letter | <kbd>⌘</kbd>, and <kbd>⇧</kbd><kbd>⌘</kbd><kbd>Z</kbd> for redo | the same |
+| <kbd>Alt</kbd> | <kbd>⌥</kbd> | the same |
+| `%LOCALAPPDATA%\Meshwright` | `~/Library/Application Support/Meshwright` | `~/.local/share/Meshwright` |
+| Windows dialog… | System dialog… | System dialog… |
+| **Update now** | tells you the version; [how to update](INSTALL.md#on-a-mac) | tells you the version; [how to update](INSTALL.md#on-linux) |
+| Graphics card use in *Resources* | not measured | not measured |
+
+A Mac also has everything with a key in the menu bar at the top of the screen.
+
 ## Opening a model
 
 Drag a file anywhere onto the window, or press <kbd>Ctrl</kbd>+<kbd>O</kbd>. You can drag an OBJ together
@@ -2073,8 +2088,8 @@ own; the button still works.
 
 ## Language
 
-Meshwright speaks English and Russian. It starts in the language Windows uses, and in English when
-Windows uses any other language. To choose yourself, open **About** and pick one under **Language**:
+Meshwright speaks English and Russian. It starts in the language your system uses, and in English when
+that is any other language. To choose yourself, open **About** and pick one under **Language**:
 the new language is used the next time Meshwright starts.
 
 Some words stay in English on purpose: the names of filaments, printers and slicers, and the text

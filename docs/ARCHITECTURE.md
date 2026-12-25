@@ -58,6 +58,11 @@ expectations, never to decide anything.
 | `engine/service.py` | The API. Validation, state stack, safety guard, autosave, history, previews, progress events |
 | `engine/validation.py` | Path, number, choice, index-list and rotation-matrix sanitising |
 | `engine/session_store.py` | Background snapshots, journal, crash-recovery discovery |
+| `engine/places.py` | Where each system keeps a program's settings and files, and `hold`, the lock that lets one window have a thing |
+| `engine/desktop.py` | What differs between desktops and is not a window: opening files and folders, starting other programs with their own environment, the language and keys, serving the page |
+| `engine/desktop_mac.py`, `engine/desktop_linux.py` | The window on each: the Mac's menu bar and models from Finder; Qt, 3D without a graphics card and the applications menu on Linux. Each imported on its own system only |
+| `ui/locales/systems.json` | What the texts say on a Mac and on Linux where they name Windows. The texts themselves are written for Windows; `tests/test_i18n_systems.py` finds a new one that needs a line here |
+| `engine/rays.py` | Rays without Embree, for Linux on ARM: a tree of boxes in numpy put in trimesh's place by `engine/__init__.py` when `embreex` is missing. trimesh's own fallback wanted 14 GB for one printer check |
 | `engine/park.py` | Undo steps spilled to raw `.npy` files, display copies kept for undo, a whole model parked and restored |
 | `engine/model_loader.py` | Format loading with trimesh → ufbx → MeshLab fallbacks |
 | `engine/mesh_analysis.py` | The 12 checks, issue locations, readiness score, before/after diffs |

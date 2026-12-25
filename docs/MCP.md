@@ -48,10 +48,19 @@ versions Meshwright was installed with:
     "args": ["D:\\path\\to\\Meshwright\\mcp_server.py"] } } }
 ```
 
+On a Mac and on Linux, give the assistant `run-mcp.sh` in that folder:
+
+```bash
+claude mcp add meshwright -- /path/to/Meshwright/run-mcp.sh
+```
+
+With the app from `packaging/build.sh` it is `/Applications/Meshwright.app/Contents/MacOS/Meshwright --mcp`,
+or the AppImage with `--mcp`.
+
 If you later move or rename the Meshwright folder, run `install.bat` once (it repairs the environment)
 and press **Add to Claude Desktop** again, so the assistant is given the new path.
 
-`run-mcp.bat` starts the same server by hand, for testing. The server needs the `mcp` package, version 2
+`run-mcp.bat` (`run-mcp.sh`) starts the same server by hand, for testing. The server needs the `mcp` package, version 2
 (`.venv\Scripts\python -m pip install "mcp>=2"`); `install.bat` installs it.
 
 ## Tools

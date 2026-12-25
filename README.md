@@ -12,7 +12,7 @@ by [Geekatplay Studio](https://www.geekatplay.com) · Vladimir Chopine
 [![Version](https://img.shields.io/badge/version-2.32.1-6ea8fe.svg)](CHANGELOG.md)
 [![License](https://img.shields.io/badge/license-MIT-d9a441.svg)](LICENSE)
 [![Python](https://img.shields.io/badge/python-3.10%2B-3776ab.svg)](https://python.org)
-[![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-6ea8fe.svg)](#quick-start)
+[![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011%20%7C%20macOS%20%7C%20Linux-6ea8fe.svg)](#quick-start)
 [![Tests](https://img.shields.io/badge/tests-automated%20suite-4cc38a.svg)](tests/)
 [![MCP](https://img.shields.io/badge/MCP-ready-b06bd0.svg)](docs/MCP.md)
 
@@ -72,7 +72,7 @@ Most "mesh repair" tools give you a spinner and a green tick. Meshwright tells y
 ## Quick start
 
 **You need Windows 10 or 11 (64-bit) and an internet connection — nothing else.** No Python, no
-programming, no administrator account.
+programming, no administrator account. (On a Mac or on Linux: [see below](#on-a-mac-and-on-linux).)
 
 **Easiest — the Windows installer.** Download **`Meshwright-Setup-2.24.0.exe`** from the
 [**download page**](https://github.com/GeekatplayStudio/Meshwright/releases/latest), double-click
@@ -91,6 +91,20 @@ click **More info → Run anyway**.
 
 📖 **[The step-by-step install guide](docs/INSTALL.md)** describes every screen, and has a fix for
 every message the installer can show.
+
+### On a Mac and on Linux
+
+```bash
+git clone https://github.com/GeekatplayStudio/Meshwright.git
+cd Meshwright
+./install.sh         # its own Python, the packages and the self-test, all inside this folder
+./start.sh           # or: ./start.sh model.glb
+```
+
+A Mac needs Apple's command line tools (`xcode-select --install`), and Linux on ARM a C++ compiler
+(`sudo apt install g++`): one of the engines is compiled there. On Linux Meshwright also adds itself to
+the applications menu. `packaging/build.sh` makes a `Meshwright.app` for your Applications folder, or an
+AppImage. [More about both](docs/INSTALL.md#on-a-mac).
 
 No model to hand? Press **Load demo model** on the empty screen — a small broken test object is
 built in memory, nothing is downloaded and nothing is written to disk.
@@ -125,6 +139,8 @@ install.bat          # or:  .\install.ps1          (-Check reports, changes noth
 start.bat            # or:  .\start.ps1
 ```
 
+On a Mac and on Linux these are `./install.sh` (`--check` reports, changes nothing) and `./start.sh`.
+
 ---
 
 ## What it does
@@ -151,7 +167,7 @@ Windows draws 3D thumbnails through Microsoft's 3D Viewer, which is no longer pa
 
 Once you have opened something, **Open model** starts on your **History**: the models you worked on recently and the files you saved from Meshwright, each as a card with a picture taken from the 3D view, its folder, when you last used it and its size. Saved files also say their format and which model they came from. One click opens a card; × forgets it without touching the file. A file that has been moved or deleted is dimmed and marked *Moved or deleted* rather than causing an error.
 
-Nothing is loaded to make a picture — each file is sampled and lit, so a 249 MB five-million-face STL is drawn in about 0.7 s and a 67 MB GLB in about 0.2 s, against the 7.7 s that opening that GLB actually takes. The Windows dialog is still one click away, and drag-and-drop is unchanged.
+Nothing is loaded to make a picture — each file is sampled and lit, so a 249 MB five-million-face STL is drawn in about 0.7 s and a 67 MB GLB in about 0.2 s, against the 7.7 s that opening that GLB actually takes. The Windows dialog (on a Mac and on Linux, the system's own) is still one click away, and drag-and-drop is unchanged.
 
 #### Open only the parts you want
 
@@ -549,11 +565,11 @@ A thin **Resources** tab on the left edge, under the top bar, turns green, amber
 
 #### English or Russian
 
-The window, its messages, and the filament guide come in English and Russian (по-русски). Meshwright follows the language of Windows; **About → Language** changes it from the next start.
+The window, its messages, and the filament guide come in English and Russian (по-русски). Meshwright follows the language of your system; **About → Language** changes it from the next start.
 
 #### Keeps itself up to date
 
-A few seconds after it starts, at most once a day, Meshwright asks GitHub whether a newer version is out — sending nothing but its own version number — and shows a small notice with what's new and **Update now · Not now · Skip this version**. Update now downloads the new version, checks it against GitHub's SHA-256 fingerprint, closes, installs and starts again; every open tab comes back after the restart, with its undo history. About → **Check for updates** does the same on demand, and the automatic check can be switched off there.
+A few seconds after it starts, at most once a day, Meshwright asks GitHub whether a newer version is out — sending nothing but its own version number — and shows a small notice with what's new and **Update now · Not now · Skip this version**. Update now downloads the new version, checks it against GitHub's SHA-256 fingerprint, closes, installs and starts again; every open tab comes back after the restart, with its undo history. About → **Check for updates** does the same on demand, and the automatic check can be switched off there. On a Mac and on Linux it tells you the new version's number, and you run `git pull` and `./install.sh`.
 
 ---
 
@@ -702,7 +718,7 @@ here is Y-up as the format requires and opening it again returns the same model.
 nothing about orientation (OBJ, PLY, OFF, 3DS) are left exactly as they were saved, because guessing
 from the shape of a model would stand some up and lay others down with no way to tell those apart.
 
-**Blender projects** (`.blend`) require an installed Blender. Meshwright finds Blender on PATH or in standard Windows/macOS locations; set `MESHWRIGHT_BLENDER` to its executable for a custom installation. The active scene is imported with modifiers, object transforms, and glTF-compatible materials through a temporary GLB. Source files are left unchanged. Anything Blender would keep out of a render — a rig's controller widgets, objects switched off in the outliner — is left behind, and whatever remains is listed so you can open only the parts you want. Blender coordinates retain their numeric scale; choose the right unit under *Model made in* when exporting. The file browser lists Blender projects without generating a thumbnail.
+**Blender projects** (`.blend`) require an installed Blender. Meshwright finds Blender on PATH or in the usual places on Windows, macOS and Linux (snap and Flatpak too); set `MESHWRIGHT_BLENDER` to its executable for a custom installation. The active scene is imported with modifiers, object transforms, and glTF-compatible materials through a temporary GLB. Source files are left unchanged. Anything Blender would keep out of a render — a rig's controller widgets, objects switched off in the outliner — is left behind, and whatever remains is listed so you can open only the parts you want. Blender coordinates retain their numeric scale; choose the right unit under *Model made in* when exporting. The file browser lists Blender projects without generating a thumbnail.
 
 Text formats (OBJ, ASCII STL, PLY headers, OFF) open whatever character set they were saved in —
 UTF-8, or the older Windows one that many programs still use for names with accents.
@@ -781,7 +797,8 @@ WebView2, .NET, *DLL load failed*, *Engines left out*, a moved folder — has it
 installed anything from GitHub. Whatever the problem, fix it and run `install.bat` again: it
 carries on safely from where it was.
 
-`install.bat -Check` reports what the computer has and what is installed, and changes nothing.
+`install.bat -Check` reports what the computer has and what is installed, and changes nothing. On a Mac
+and on Linux that is `./install.sh --check`, and `./install.sh --recreate` builds a broken install again.
 
 ### Meshwright opened, but there is no model
 
@@ -833,8 +850,8 @@ Two related cases the export warning also covers:
 ### Something else
 
 Every install writes `install-log.txt` and `install-selftest.json` next to `install.bat`, and
-`.venv\Scripts\python scripts\check_install.py` prints exactly which engines your copy has. Those
-are what to attach to a bug report.
+`.venv\Scripts\python scripts\check_install.py` prints exactly which engines your copy has
+(`./install.sh --check` on a Mac and on Linux). Those are what to attach to a bug report.
 
 ---
 
@@ -842,7 +859,7 @@ are what to attach to a bug report.
 
 ```bash
 python -m venv .venv
-.venv\Scripts\python -m pip install -r requirements-dev.txt
+.venv\Scripts\python -m pip install -r requirements-dev.txt      # .venv/bin/python on a Mac and on Linux
 npm install       # bundles Three.js into ui/vendor and installs eslint
 
 npm test          # pytest, then the Node picking tests
@@ -854,7 +871,7 @@ Dependency versions in `requirements.txt` are deliberately bounded (`numpy>=1.26
 an install can never drag a shared environment to an incompatible version. Anything that needs a
 compiler belongs in `requirements-optional.txt`, never in `requirements.txt`.
 
-### Building a Windows installer
+### Building the program and its installer
 
 ```powershell
 .venv\Scripts\python -m pip install -r requirements-build.txt
@@ -865,6 +882,9 @@ That freezes Meshwright into a program that runs with no Python installed, prove
 its own 21-step self-test, and wraps it in `Meshwright-Setup-<version>.exe`. See
 [packaging/README.md](packaging/README.md) for the two editions (with and without the GPL-licensed
 engines) and how to test an installer without putting anyone's data at risk.
+
+On a Mac `packaging/build.sh` makes `Meshwright.app` in a disk image, and on Linux an AppImage, each proved
+by the same self-test.
 
 ---
 

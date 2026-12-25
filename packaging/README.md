@@ -1,4 +1,6 @@
-# Building the Windows program and installer
+# Building the program and its installer
+
+This page is about Windows first; [the Mac app and the Linux AppImage](#macos-and-linux) are further down.
 
 `Meshwright.exe` is the program frozen with [PyInstaller](https://pyinstaller.org) so that it runs
 on a PC with no Python. `Meshwright-Setup-<version>.exe` is an [Inno Setup](https://jrsoftware.org/isinfo.php)
@@ -82,6 +84,30 @@ closed window. From source the child is `python worker.py`. Frozen there is no P
 `--meshwright-worker <name> <in> <out>` and `packaging/launcher.py` hands it to the right job before
 anything heavy is imported (`engine/runtime.py`). A new helper needs an entry in `runtime.WORKERS` and a
 hidden import in the spec.
+
+## macOS and Linux
+
+```bash
+./install.sh               # once, for the environment
+packaging/build.sh         # --edition lite, --program-only
+```
+
+It does the same as `build.ps1` with the same spec, notices and self-test, and refuses to pack a program
+that fails it. The self-test runs with an empty home folder and nothing of the environment in reach.
+
+| | macOS | Linux |
+|---|---|---|
+| Makes | `dist/Meshwright.app` and `Meshwright-<version>-macos-<arm64 or x86_64>.dmg` | `Meshwright-<version>-linux-<x86_64 or aarch64>.AppImage` |
+| Runs on | the kind of chip it was built on; the oldest macOS is read from its libraries and written into the app | the kind of chip it was built on; systems as new as the one it was built on, or newer. Build on the oldest you want to support |
+| Signed | for the Mac that built it only. Anywhere else macOS asks the person to allow it (*Open Anyway*). A Developer ID and notarisation would take that away | no |
+| Updates itself | no, it only tells the person | no, it only tells the person |
+
+QuadriFlow is compiled by `install.sh` (`scripts/build_quadriflow.py`) except on Linux on Intel and AMD,
+where PyPI has it. The tools that make the AppImage are downloaded once into `build/tools`, each checked
+against the SHA-256 written in the script.
+
+On a Linux machine without a display the self-test checks that the window's libraries load, and no more.
+Start the result once on a desktop before you give it to anyone.
 
 ## Size
 

@@ -4,6 +4,40 @@ All notable changes to Meshwright. Format based on [Keep a Changelog](https://ke
 
 ## [Unreleased]
 
+### Added
+- **Meshwright runs on a Mac and on Linux.** `./install.sh` puts everything it needs into its own
+  folder, its own Python included, and ends with the same self-test as on Windows; `./start.sh` starts
+  it. On a Mac it has a menu bar of its own and the Mac's keys (⌘Z, ⇧⌘Z, ⌘O), and opens models from
+  Finder. On Linux it draws its window with Qt, adds itself to the applications menu, and draws the
+  model without a graphics card too. Settings and saved models are kept where each system keeps them,
+  slicers and Blender are found in their usual places there, and messages no longer speak of Windows.
+  `packaging/build.sh` builds `Meshwright.app` in a disk image on a Mac, and an AppImage on Linux.
+- **Smart retopology on a Mac and on Linux on ARM.** QuadriFlow has no ready-made package there, so
+  `install.sh` compiles the same source (`scripts/build_quadriflow.py`).
+- **Walls and prints are measured without Intel Embree too.** Linux on ARM has no package of it. The
+  same rays are traced there by `engine/rays.py`, with the same answers, more slowly: 640,000 rays into
+  640,000 faces take about 9 s instead of 0.5 s.
+- **Re-bake keeps the detail of a heavy model.** Ticking *Re-bake the texture* when reducing now also
+  bakes a normal map from the shape of the detailed model, so the light model looks like the detailed
+  one in the 3D view, in a game or on a web page. A wall thinner than the reduction moved it is read
+  from its own side, for the texture too. A normal map the detailed model already had is baked
+  into it rather than dropped, a model with no texture gets the normal map alone (it used to be
+  skipped), and one with colours but no texture gets them painted into a colour map. A GLB saved with a
+  normal map now carries the surface normals it was baked against, so it is not drawn faceted. A model
+  whose only map is a normal map counts as textured (`has_textures`), so the window shows it and
+  *Save baked GLB* is offered. For AI assistants: `info.rebake` adds `normal_from_shape`,
+  `old_normal_baked_in`, `colours_painted` and `detail_deg`; `dropped_normal` stays and is false.
+- **Smooth** (under Repair). One button evens out the bumps and ripples of an AI-made surface, at a
+  strength you choose. The model does not shrink (a closed one keeps its volume), sharp edges and open
+  edges stay where they are unless you untick them, and the texture and painted colours stay where
+  they were: only the corners move, across the surface. The line under the button says how far the
+  surface moved; Undo takes it back. For AI assistants: `smooth` (124 tools).
+- **Smooth only a painted area.** Press *Paint an area* on the Smooth card and paint the lumpy part
+  with the same brush as filament colours and fur; *Smooth the painted area* then changes that area
+  alone. It fades out towards the area's edge so no step shows, and the rest of the model does not
+  move at all. The area stays through Undo and Redo, so it can be smoothed again. For AI assistants:
+  `smooth(faces=[...])`, and `smooth_area` finds the faces round a point (125 tools).
+
 ### Changed
 - **Thicken walls is faster on big figures, and reaches a little more of the model.** Where thickening
   would fold a corner over, that corner is now put right on its own, without measuring the whole model
@@ -53,26 +87,6 @@ strands, strands that stand up, and fuzzy skin you can turn up. And colours foll
 triangles fixed along a detail's edge, and raised or carved details coloured in one step.**
 
 ### Added
-- **Re-bake keeps the detail of a heavy model.** Ticking *Re-bake the texture* when reducing now also
-  bakes a normal map from the shape of the detailed model, so the light model looks like the detailed
-  one in the 3D view, in a game or on a web page. A wall thinner than the reduction moved it is read
-  from its own side, for the texture too. A normal map the detailed model already had is baked
-  into it rather than dropped, a model with no texture gets the normal map alone (it used to be
-  skipped), and one with colours but no texture gets them painted into a colour map. A GLB saved with a
-  normal map now carries the surface normals it was baked against, so it is not drawn faceted. A model
-  whose only map is a normal map counts as textured (`has_textures`), so the window shows it and
-  *Save baked GLB* is offered. For AI assistants: `info.rebake` adds `normal_from_shape`,
-  `old_normal_baked_in`, `colours_painted` and `detail_deg`; `dropped_normal` stays and is false.
-- **Smooth** (under Repair). One button evens out the bumps and ripples of an AI-made surface, at a
-  strength you choose. The model does not shrink (a closed one keeps its volume), sharp edges and open
-  edges stay where they are unless you untick them, and the texture and painted colours stay where
-  they were: only the corners move, across the surface. The line under the button says how far the
-  surface moved; Undo takes it back. For AI assistants: `smooth` (124 tools).
-- **Smooth only a painted area.** Press *Paint an area* on the Smooth card and paint the lumpy part
-  with the same brush as filament colours and fur; *Smooth the painted area* then changes that area
-  alone. It fades out towards the area's edge so no step shows, and the rest of the model does not
-  move at all. The area stays through Undo and Redo, so it can be smoothed again. For AI assistants:
-  `smooth(faces=[...])`, and `smooth_area` finds the faces round a point (125 tools).
 - **Fix stray colours** (colour card, *Follow the shape*). A texture's colour edge rarely sits on the
   model's edge: purple triangles creep up the sides of a grey letter, grey teeth stick out onto the flat
   purple. Set how many triangles together count as a stray patch (20 to start) and press *Fix stray

@@ -5,6 +5,8 @@ every screen you will see is described here. If something goes wrong, find the m
 see under [When something goes wrong](#when-something-goes-wrong). Each heading there is the
 words on your screen, so <kbd>Ctrl</kbd>+<kbd>F</kbd> finds it.
 
+Most of it is about Windows. For the others, go to [On a Mac](#on-a-mac) or [On Linux](#on-linux).
+
 **Contents**
 - [What you need](#what-you-need)
 - [Way 1: the Windows installer (easiest)](#way-1-the-windows-installer-easiest)
@@ -13,6 +15,8 @@ words on your screen, so <kbd>Ctrl</kbd>+<kbd>F</kbd> finds it.
 - [Updating to a new version](#updating-to-a-new-version)
 - [Uninstalling](#uninstalling)
 - [What the installation changes on your computer](#what-the-installation-changes-on-your-computer)
+- [On a Mac](#on-a-mac)
+- [On Linux](#on-linux)
 - [When something goes wrong](#when-something-goes-wrong)
 - [Asking for help](#asking-for-help)
 
@@ -206,7 +210,90 @@ tampered download is refused, not run.
 
 ---
 
+## On a Mac
+
+You need about 2 GB of free space and an internet connection while you install. Meshwright was tried on
+a Mac with an Apple chip. It should run on an Intel Mac as well, but nobody has tried that yet.
+
+1. Open **Terminal** and get Apple's command line tools, if you do not have them:
+   `xcode-select --install`. One of the mesh engines is compiled on your Mac, and they do that.
+2. Get Meshwright and install it:
+
+   ```bash
+   git clone https://github.com/GeekatplayStudio/Meshwright.git
+   cd Meshwright
+   ./install.sh
+   ```
+
+   It works through five steps, fetches its own Python into the folder, and ends with Meshwright's own
+   self-test. Nothing is installed outside the folder, and no password is asked for.
+3. Start it with `./start.sh`, or with a model: `./start.sh model.glb`.
+
+**An app for your Applications folder.** `packaging/build.sh` turns that folder into
+`dist/Meshwright.app` and a disk image (`.dmg`) in about five minutes. Open the disk image and drag
+Meshwright onto **Applications**. Models then open with it from Finder too (right-click a model →
+**Open With**). An app you built yourself opens straight away. One that somebody else built is not
+signed by a developer Apple knows, so macOS stops it the first time: open **System Settings →
+Privacy & Security**, scroll down to the line about Meshwright and click **Open Anyway**. The app says
+which macOS it needs when yours is too old.
+
+**Updating.** Meshwright tells you when a new version is out, but on a Mac it does not install it
+itself. Run `git pull` and `./install.sh` again.
+
+**Uninstalling.** Delete the folder (and the app). Settings and crash-recovery copies are in
+`~/Library/Application Support/Meshwright`. After a crash those can be the only copy of unsaved work,
+so look before you delete them.
+
+---
+
+## On Linux
+
+You need a 64-bit system on Intel, AMD or ARM, about 4 GB of free space and an internet connection while
+you install. Meshwright was tried on Ubuntu 24.04.
+
+1. A few small libraries for the window are missing on many systems. Get them once:
+
+   | | |
+   |---|---|
+   | Ubuntu, Debian | `sudo apt install libxcb-cursor0` |
+   | Fedora | `sudo dnf install xcb-util-cursor` |
+
+   On ARM one of the mesh engines is compiled on your computer, and the window needs two more
+   libraries: `sudo apt install g++ libsnappy1v5 libminizip1t64` (Fedora: `gcc-c++ snappy minizip`).
+2. Get Meshwright and install it:
+
+   ```bash
+   git clone https://github.com/GeekatplayStudio/Meshwright.git
+   cd Meshwright
+   ./install.sh
+   ```
+
+   It works through five steps, fetches its own Python into the folder, ends with Meshwright's own
+   self-test, and adds Meshwright to the applications menu (`--no-menu` leaves that out).
+3. Start it from the menu, with `./start.sh`, or with a model: `./start.sh model.glb`.
+
+**One file that runs by itself.** `packaging/build.sh` makes an AppImage in `dist`: make it executable
+and start it. It runs on systems as new as the one it was built on, or newer.
+
+**No graphics card, or a remote desktop.** Meshwright notices and draws the model in software. That is
+slower to turn, and everything else works the same.
+
+**On ARM** there is no package of Intel's ray-caster, so walls and prints are measured by Meshwright's own.
+The answers are the same. It takes longer on big models.
+
+**Updating.** Meshwright tells you when a new version is out. Run `git pull` and `./install.sh` again.
+
+**Uninstalling.** Run `./start.sh --remove-from-menu`, then delete the folder. Settings and
+crash-recovery copies are in `~/.local/share/Meshwright`. After a crash those can be the only copy of
+unsaved work, so look before you delete them.
+
+---
+
 ## When something goes wrong
+
+These are the messages of the Windows installer. On a Mac and on Linux `./install.sh` says what is
+missing and the command that gets it; run it again afterwards, or `./install.sh --recreate` to start from
+scratch. `./install.sh --check` reports what your copy can do and changes nothing.
 
 **First, read the message in the black window.** Every problem the installer knows about is
 explained there, with what to do. After you have fixed it, **just run `install.bat`
@@ -344,7 +431,7 @@ A Windows component is missing, almost always the Microsoft Visual C++ Runtime. 
 ### "INSTALLED - BUT THE SELF-TEST FOUND A PROBLEM"
 
 Meshwright is installed and starts, but one of its self-test checks failed, and the window
-names it. If it is the *window (WebView2)* check, install WebView2 as described
+names it. If it is the *window* check, install WebView2 as described
 [above](#microsoft-edge-webview2-could-not-be-installed). Otherwise, ask for help and send
 the two files named on screen.
 
@@ -381,7 +468,8 @@ Open an issue at [github.com/GeekatplayStudio/Meshwright/issues](https://github.
 or leave a comment under the video. Attach these files from the Meshwright folder:
 
 - **`install-log.txt`**: everything the installer did and saw.
-- **`install-selftest.json`**: the self-test's results, if the install got that far.
+- **`install-selftest.json`**: the self-test's results, if the install got that far. On a Mac and on
+  Linux this is the one to send, with what `./install.sh --check` prints.
 
 If the install did not get far, the output of `install.bat -Check` helps too. It describes
 your computer without changing anything.
