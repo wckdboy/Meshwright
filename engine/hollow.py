@@ -573,8 +573,6 @@ def _lighter_shell(pieces, *, tree, solid, lo, h, wall_mm, sure, progress=None):
     Returns ([(verts, faces, wall at each corner, thinnest wall, simplified)], how many
     simplified). Every thinnest wall returned is found to within `sure`.
     """
-    import trimesh.ray
-
     def made(i):
         """Cavity i as made, its thinnest wall found to within `sure`."""
         verts, faces, corner, best, least = pieces[i]
@@ -609,8 +607,7 @@ def _lighter_shell(pieces, *, tree, solid, lo, h, wall_mm, sure, progress=None):
     pieces = list(pieces)
     out = [None] * len(pieces)
     fs = _simplifier()
-    # Without embree the crossing check would take minutes in Python: keep the shells as made.
-    if fs is None or not trimesh.ray.has_embree or not any(len(piece[1]) >= SHELL_MIN_FACES for piece in pieces):
+    if fs is None or not any(len(piece[1]) >= SHELL_MIN_FACES for piece in pieces):
         return [(*made(i), False) for i in range(len(pieces))], 0
     say = progress or (lambda *_: None)
     say(i18n.t("engine.hollow.step_simplify"))
