@@ -116,7 +116,9 @@ def test_stop_ends_the_model_at_once_and_saves_nothing_half_done(tmp_path):
     root = _folder(tmp_path)
     runner = B.BatchRunner()
     runner.start(str(root), True, {})
-    time.sleep(0.5)                                                     # the first helper is starting
+    until = time.monotonic() + 30                                       # as soon as the first helper is there:
+    while (runner.current or {}).get("proc") is None and time.monotonic() < until:
+        time.sleep(0.01)                                                # half a second on, a quick computer is done
     assert runner.stop()["state"] == "stopping"
     assert runner.wait(30)
     status = runner.status()
